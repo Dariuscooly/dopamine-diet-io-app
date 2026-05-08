@@ -971,6 +971,7 @@
 </div>
 
 <script>
+  const BASE_URL = window.location.origin + '/cease-io-app';
   /* ── Utility ── */
   const $ = id => document.getElementById(id);
   let toastTimer;
@@ -1175,7 +1176,7 @@
         password: pw,
         options: {
           data: { full_name: name },
-          emailRedirectTo: 'http://127.0.0.1:8080/login.html',
+          emailRedirectTo: `${BASE_URL}/login.html`,
         },
       });
 
@@ -1195,7 +1196,7 @@
     try {
       const { error } = await _supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: 'http://127.0.0.1:8080/login.html' }
+        options: { redirectTo: `${BASE_URL}/login.html` }
       });
       if (error) throw error;
     } catch (err) {
@@ -1207,7 +1208,7 @@
     try {
       const { error } = await _supabase.auth.signInWithOAuth({
         provider: 'apple',
-        options: { redirectTo: 'http://127.0.0.1:8080/login.html' }
+        options: { redirectTo: `${BASE_URL}/login.html` }
       });
       if (error) throw error;
     } catch (err) {
