@@ -410,12 +410,21 @@
   /* ── Mobile ── */
   @media (max-width: 767px) {
     .main { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 16px; }
-    .topnav { padding: 14px 16px; }
+    .topnav { padding: 12px 16px; }
+    .nav-left { gap: 8px; min-width: 0; flex-shrink: 1; }
     .nav-links { display: none; }
+    .nav-right { gap: 6px; flex-shrink: 0; }
+    .date-chip { display: none; }
+    .btn-export { padding: 0 10px; white-space: nowrap; font-size: 12px; }
     .panel { padding: 22px 18px; }
     .panel-right { position: static; }
     .summary-total { font-size: 2.4rem; }
     .stats-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 480px) {
+    .nav-right { gap: 5px; }
+    .btn-export { font-size: 0; padding: 0 10px; }
+    .btn-export svg { display: block; }
   }
 </style>
 </head>
@@ -452,12 +461,11 @@
       </div>
       <button class="btn-export" onclick="exportToCSV()">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Export
+        <span>Export</span>
       </button>
-      <button class="btn-nav" onclick="window.location.href='activity-setup.html'" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:background 0.22s,border-color 0.22s,color 0.22s;" onmouseover="this.style.color='var(--text)';this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.color='var(--muted)';this.style.background='transparent'">
-        Manage Activities
-      </button>
-      <button onclick="signOut()" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid rgba(231,76,60,0.3);background:transparent;color:rgba(231,76,60,0.7);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:background 0.22s,border-color 0.22s,color 0.22s;" onmouseover="this.style.color='#e74c3c';this.style.borderColor='rgba(231,76,60,0.6)';this.style.background='rgba(231,76,60,0.06)'" onmouseout="this.style.color='rgba(231,76,60,0.7)';this.style.borderColor='rgba(231,76,60,0.3)';this.style.background='transparent'">
+      <a class="nav-link" href="activity-setup.html" style="height:34px;border:1px solid var(--border);border-radius:9px;white-space:nowrap;font-size:13px;">Activities</a>
+      <a class="nav-link" href="settings.html" style="height:34px;border:1px solid var(--border);border-radius:9px;white-space:nowrap;font-size:13px;">Settings</a>
+      <button onclick="signOut()" style="height:34px;padding:0 12px;border-radius:9px;border:1px solid rgba(231,76,60,0.3);background:transparent;color:rgba(231,76,60,0.7);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background 0.22s,border-color 0.22s,color 0.22s;" onmouseover="this.style.color='#e74c3c';this.style.borderColor='rgba(231,76,60,0.6)';this.style.background='rgba(231,76,60,0.06)'" onmouseout="this.style.color='rgba(231,76,60,0.7)';this.style.borderColor='rgba(231,76,60,0.3)';this.style.background='transparent'">
         Sign out
       </button>
     </div>

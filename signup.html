@@ -349,6 +349,7 @@
     padding: 0;
     display: flex; align-items: center; justify-content: center;
     transition: color var(--transition);
+    z-index: 2;
   }
   .toggle-pw:hover { color: var(--text); }
 
@@ -851,7 +852,7 @@
 
             <!-- Password -->
             <div class="field-wrap">
-              <span class="field-icon" style="top:25px; transform:none; margin-top:0; padding-top:0; align-self:flex-start; padding-top:16px;">
+              <span class="field-icon" style="top:25px; transform:none; padding-top:14px;">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               </span>
               <input type="password" id="password" name="password" placeholder="Password" autocomplete="new-password" />
