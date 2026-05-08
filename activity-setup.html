@@ -415,7 +415,7 @@
     <div style="display:flex;align-items:center;gap:20px;">
       <span class="topnav-brand">Cease.io</span>
       <!-- Full nav links shown when returning user -->
-      <div id="fullNav" style="display:none;gap:4px;align-items:center;display:none;">
+      <div id="fullNav" style="display:none;gap:4px;align-items:center;">
         <a class="btn-nav" href="today.html" style="text-decoration:none;">Today</a>
         <a class="btn-nav" href="weekly.html" style="text-decoration:none;">Weekly</a>
         <a class="btn-nav" href="summary.html" style="text-decoration:none;">Summary</a>
@@ -424,7 +424,7 @@
     </div>
     <span class="topnav-title" id="navTitle">Activity Setup</span>
     <div class="topnav-actions">
-      <button class="btn-nav" onclick="signOut()" style="color:rgba(231,76,60,0.7);border-color:rgba(231,76,60,0.3);">Sign out</button>
+      <button class="btn-nav" onclick="signOut()" style="color:var(--err);border-color:rgba(231,76,60,0.35);background:rgba(231,76,60,0.06);">Sign out</button>
       <button class="btn-nav" onclick="window.location.href='today.html'" id="backTodayBtn" style="display:none;">← Back to Today</button>
       <button class="btn-nav primary" id="continueBtn" onclick="handleContinue()">
         <span>Continue →</span>
