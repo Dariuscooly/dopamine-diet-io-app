@@ -21,7 +21,7 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --bg: #040000; --green-acc: #2ecc71; --border: rgba(255,255,255,0.10);
+    --bg: #1a1a1a; --green-acc: #2ecc71; --border: rgba(255,255,255,0.10);
     --input-bg: rgba(255,255,255,0.06); --input-hover: rgba(255,255,255,0.10);
     --text: #ffffff; --muted: rgba(255,255,255,0.45); --label: rgba(255,255,255,0.65);
     --err: #e74c3c; --font-head: 'Syne', sans-serif; --font-body: 'DM Sans', sans-serif;
@@ -30,10 +30,11 @@
   html, body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); overflow-x: hidden; }
 
   /* ANIMATED BACKGROUND */
-  .bg-scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; background: #040000; }
+  .bg-scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; background: #1a1a1a; }
   .bg-scene::after { content: ''; position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); background-size: 180px 180px; opacity: 0.55; mix-blend-mode: overlay; pointer-events: none; z-index: 10; }
   .bg-scene::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.65) 100%); z-index: 5; animation: vignetteBreath 8s ease-in-out infinite alternate; }
   @keyframes vignetteBreath { 0% { opacity: 0.7; } 100% { opacity: 1; } }
+  .blob { position: absolute; border-radius: 50%; filter: blur(80px); will-change: transform, border-radius; }
   .blob-1 { width: 680px; height: 560px; background: radial-gradient(circle at 38% 42%, #9b1a1a, #5a0c0c 55%, transparent); top: -200px; left: -220px; opacity: 0.7; animation: blob1move 22s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob1morph 14s ease-in-out infinite alternate; }
   @keyframes blob1move { 0% { transform: translate(0,0) scale(1) rotate(0deg); } 25% { transform: translate(60px,40px) scale(1.08) rotate(8deg); } 50% { transform: translate(30px,-30px) scale(0.95) rotate(-4deg); } 75% { transform: translate(80px,20px) scale(1.05) rotate(12deg); } 100% { transform: translate(20px,50px) scale(1.02) rotate(-6deg); } }
   @keyframes blob1morph { 0% { border-radius: 50%; } 33% { border-radius: 60% 40% 55% 45%; } 66% { border-radius: 45% 55% 40% 60%; } 100% { border-radius: 55% 45% 60% 40%; } }
@@ -162,24 +163,13 @@
 </head>
 <body>
 
-
 <div class="bg-scene">
-  <div class="stars-1"></div>
-  <div class="stars-2"></div>
-  <div class="shoot-1"></div>
-  <div class="shoot-2"></div>
-  <div class="nebula-dust"></div>
   <div class="blob blob-1"></div>
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
   <div class="blob blob-4"></div>
   <div class="blob blob-5"></div>
-  <div class="blob blob-6"></div>
-  <div class="blob blob-7"></div>
-  <div class="blob blob-8"></div>
 </div>
-<div class="vignette"></div>
-<div class="bg-grain"></div>
 
 <div class="toast" id="toast"></div>
 
