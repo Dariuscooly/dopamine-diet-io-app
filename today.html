@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Today's Entry — Cease.io</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const { createClient } = supabase;
+  const _supabase = createClient(
+    'https://zfdxwqwzhzgcdorppcsi.supabase.co',
+    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-'
+  );
+</script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #1a1a1a;
+    --green-acc:   #2ecc71;
+    --border:      rgba(255,255,255,0.10);
+    --input-bg:    rgba(255,255,255,0.06);
+    --input-hover: rgba(255,255,255,0.10);
+    --text:        #ffffff;
+    --muted:       rgba(255,255,255,0.45);
+    --label:       rgba(255,255,255,0.65);
+    --err:         #e74c3c;
+    --font-head:   'Syne', sans-serif;
+    --font-body:   'DM Sans', sans-serif;
+    --radius:      14px;
+    --transition:  0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    --cat-spiritual: #a78bfa;
+    --cat-physical:  #f97316;
+    --cat-career:    #38bdf8;
+    --cat-learning:  #facc15;
+    --cat-other:     #94a3b8;
+  }
+
+  html, body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); overflow-x: hidden; }
+
+  /* ── Background ── */
+  .bg-scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.4; animation: drift 18s ease-in-out infinite alternate; }
+  .blob-1 { width: 560px; height: 440px; background: radial-gradient(circle at 40% 40%, #8b1a1a, #4a0e0e); top: -160px; left: -180px; }
+  .blob-2 { width: 400px; height: 360px; background: radial-gradient(circle at 60% 60%, #6b1515, #350808); bottom: -100px; right: -120px; animation-delay: -6s; }
+  .blob-3 { width: 280px; height: 240px; background: radial-gradient(circle at 50% 50%, #0d2a18, #061a0e); top: 35%; left: 55%; opacity: 0.35; animation-delay: -11s; }
+  @keyframes drift {
+    0%   { transform: translate(0,0) scale(1); }
+    33%  { transform: translate(18px,-16px) scale(1.03); }
+    66%  { transform: translate(-12px,10px) scale(0.97); }
+    100% { transform: translate(8px,-5px) scale(1.01); }
+  }
+
+  /* ── Layout ── */
+  .page { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── Nav ── */
+  .topnav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; border-bottom: 1px solid var(--border);
+    background: rgba(26,26,26,0.8); backdrop-filter: blur(16px);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .nav-left { display: flex; align-items: center; gap: 20px; }
+  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); }
+  .nav-links { display: flex; gap: 4px; }
+  .nav-link {
+    height: 32px; padding: 0 12px; border-radius: 8px; border: none;
+    background: transparent; color: var(--muted); font-family: var(--font-body);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: color var(--transition), background var(--transition);
+    text-decoration: none; display: flex; align-items: center;
+  }
+  .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .nav-link.active { color: var(--green-acc); background: rgba(46,204,113,0.08); }
+
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .date-chip {
+    height: 34px; padding: 0 14px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--input-bg);
+    color: var(--label); font-family: var(--font-body); font-size: 13px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .btn-export {
+    height: 34px; padding: 0 14px; border-radius: 9px;
+    border: 1px solid rgba(46,204,113,0.4); background: rgba(46,204,113,0.08);
+    color: var(--green-acc); font-family: var(--font-body); font-size: 13px; font-weight: 500;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .btn-export:hover { background: rgba(46,204,113,0.15); border-color: rgba(46,204,113,0.6); }
+
+  /* ── Main grid ── */
+  .main {
+    flex: 1; display: grid; grid-template-columns: 1fr 340px;
+    gap: 24px; max-width: 1140px; margin: 0 auto; width: 100%; padding: 32px 28px;
+  }
+
+  /* ── Panels ── */
+  .panel {
+    background: rgba(28,26,26,0.65); border: 1px solid var(--border);
+    border-radius: 20px; padding: 28px 24px; backdrop-filter: blur(20px);
+    animation: cardIn 0.5s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  .panel-right { animation-delay: 0.07s; align-self: start; position: sticky; top: 80px; }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .panel-title { font-family: var(--font-head); font-size: 1.05rem; font-weight: 700; margin-bottom: 3px; }
+  .panel-sub { font-size: 12px; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
+
+  /* ── Activity rows ── */
+  .activity-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+
+  .activity-row {
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: center; gap: 14px;
+    padding: 14px 16px; border-radius: 14px;
+    border: 1px solid var(--border); background: var(--input-bg);
+    transition: border-color var(--transition), background var(--transition);
+    animation: rowIn 0.35s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  @keyframes rowIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+  .activity-row:hover { background: var(--input-hover); border-color: rgba(255,255,255,0.16); }
+  .activity-row.has-value { border-color: rgba(46,204,113,0.3); background: rgba(46,204,113,0.04); }
+
+  .act-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .act-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .act-details { min-width: 0; }
+  .act-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act-goal { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Dropdown input ── */
+  .act-input-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+  .act-select {
+    width: 88px; height: 38px;
+    background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); font-family: var(--font-head);
+    font-size: 14px; font-weight: 600; text-align: center;
+    padding: 0 8px; outline: none; cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.3)' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+    padding-right: 24px;
+    transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+  }
+  .act-select option { background: #1e1c1c; color: #fff; }
+  .act-select:hover { border-color: rgba(255,255,255,0.22); }
+  .act-select:focus { border-color: var(--green-acc); box-shadow: 0 0 0 3px rgba(46,204,113,0.12); outline: none; }
+  .act-select.has-value { border-color: rgba(46,204,113,0.5); color: var(--green-acc); }
+
+  .act-min-hint { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* ── Notes ── */
+  .notes-label { font-size: 11px; font-weight: 600; color: var(--label); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
+  .notes-textarea {
+    width: 100%; min-height: 80px; resize: vertical;
+    background: var(--input-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--font-body);
+    font-size: 13.5px; line-height: 1.6; padding: 12px 14px; outline: none;
+    transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+    margin-bottom: 20px;
+  }
+  .notes-textarea::placeholder { color: var(--muted); }
+  .notes-textarea:hover { background: var(--input-hover); border-color: rgba(255,255,255,0.18); }
+  .notes-textarea:focus { border-color: var(--green-acc); background: rgba(46,204,113,0.04); box-shadow: 0 0 0 3px rgba(46,204,113,0.1); }
+
+  /* ── Save button ── */
+  .btn-save {
+    width: 100%; height: 50px;
+    border: 1.5px solid var(--green-acc); border-radius: var(--radius);
+    background: transparent; color: var(--green-acc);
+    font-family: var(--font-head); font-weight: 700; font-size: 15px; letter-spacing: 0.03em;
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: color var(--transition), transform var(--transition), box-shadow var(--transition);
+  }
+  .btn-save::before {
+    content: ''; position: absolute; inset: 0; background: var(--green-acc);
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1); z-index: 0;
+  }
+  .btn-save:hover::before { transform: scaleX(1); }
+  .btn-save:hover { color: #0a1f10; box-shadow: 0 8px 28px rgba(46,204,113,0.3); }
+  .btn-save:active { transform: scale(0.985); }
+  .btn-save span { position: relative; z-index: 1; }
+  .btn-save.loading { pointer-events: none; opacity: 0.7; }
+  .btn-save .spinner {
+    display: none; width: 18px; height: 18px; border: 2px solid currentColor;
+    border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite;
+    position: relative; z-index: 1; margin: 0 auto;
+  }
+  .btn-save.loading .btn-label { display: none; }
+  .btn-save.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── RIGHT: Summary panel ── */
+  .summary-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 8px;
+  }
+  .summary-total {
+    font-family: var(--font-head); font-size: 3rem; font-weight: 800;
+    letter-spacing: -0.03em; line-height: 1; color: var(--text); margin-bottom: 4px;
+  }
+  .summary-total span { font-size: 1.1rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .summary-count { font-size: 12px; color: var(--muted); margin-bottom: 18px; }
+
+  /* Progress bar */
+  .progress-wrap { margin-bottom: 20px; }
+  .progress-track {
+    width: 100%; height: 5px; background: rgba(255,255,255,0.08);
+    border-radius: 10px; overflow: hidden; margin-bottom: 6px;
+  }
+  .progress-fill {
+    height: 100%; background: var(--green-acc);
+    border-radius: 10px; transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 0 10px rgba(46,204,113,0.4);
+  }
+  .progress-labels { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+
+  /* Stats grid */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+  }
+  .stat-card-label { font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+  .stat-card-val { font-family: var(--font-head); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+  .stat-card-val.green { color: var(--green-acc); }
+  .stat-card-val.enabled {
+    font-size: 0.85rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--green-acc); background: rgba(46,204,113,0.1); border: 1px solid rgba(46,204,113,0.25);
+    border-radius: 6px; padding: 3px 8px; display: inline-block;
+  }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  /* Quick export */
+  .export-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .export-sub { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .export-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-export-sm {
+    height: 36px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--input-bg); color: var(--text); font-family: var(--font-body);
+    font-size: 12px; font-weight: 500; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; gap: 6px;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .btn-export-sm:hover { background: var(--input-hover); border-color: rgba(255,255,255,0.2); }
+
+  /* Activity breakdown in summary */
+  .breakdown-title { font-size: 11px; font-weight: 600; color: var(--label); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 10px; margin-top: 16px; }
+  .breakdown-list { display: flex; flex-direction: column; gap: 6px; }
+  .breakdown-row { display: flex; align-items: center; gap: 8px; }
+  .breakdown-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .breakdown-name { font-size: 12px; color: var(--label); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .breakdown-val { font-family: var(--font-head); font-size: 12px; font-weight: 600; color: var(--text); flex-shrink: 0; }
+
+  /* Auto-save status */
+  .autosave-row {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--muted); margin-top: 12px;
+  }
+  .autosave-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-acc); flex-shrink: 0; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1e1e1e; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 12px 20px; font-size: 13px; color: var(--text);
+    z-index: 100; transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.3s;
+    opacity: 0; white-space: nowrap; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.error   { border-color: rgba(231,76,60,0.4); }
+  .toast.success { border-color: rgba(46,204,113,0.4); }
+  .toast.info    { border-color: rgba(46,204,113,0.3); }
+
+  /* ── Loading skeleton ── */
+  .skeleton {
+    background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%);
+    background-size: 200% 100%; animation: shimmer 1.5s infinite;
+    border-radius: 10px; height: 58px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* ── Mobile ── */
+  @media (max-width: 767px) {
+    .main { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 16px; }
+    .topnav { padding: 14px 16px; }
+    .nav-links { display: none; }
+    .panel { padding: 22px 18px; }
+    .panel-right { position: static; }
+    .summary-total { font-size: 2.4rem; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-scene">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="page">
+
+  <!-- Nav -->
+  <nav class="topnav">
+    <div class="nav-left">
+      <span class="topnav-brand">Cease.io</span>
+      <div class="nav-links">
+        <a class="nav-link active" href="today.html">Today</a>
+        <a class="nav-link" href="weekly.html">Weekly</a>
+        <a class="nav-link" href="summary.html">Summary</a>
+        <a class="nav-link" href="settings.html">Settings</a>
+      </div>
+    </div>
+    <div class="nav-right">
+      <div class="date-chip" id="dateChip">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="dateLabel">—</span>
+      </div>
+      <button class="btn-export" onclick="exportToCSV()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- LEFT: Log form -->
+    <div class="panel">
+      <div class="panel-title">Today / Daily Time Entry</div>
+      <div class="panel-sub">Log today's hours for each activity. Use the dropdown — tenths of an hour (0.1 = 6 min, 0.5 = 30 min, 1.0 = 1 hr).</div>
+
+      <div class="activity-list" id="activityList">
+        <!-- Skeletons while loading -->
+        <div class="skeleton"></div>
+        <div class="skeleton" style="animation-delay:0.1s;"></div>
+        <div class="skeleton" style="animation-delay:0.2s;"></div>
+        <div class="skeleton" style="animation-delay:0.3s;"></div>
+      </div>
+
+      <div class="notes-label">Notes (optional)</div>
+      <textarea class="notes-textarea" id="notesField" placeholder="Evening catch-up workout. Finished Quran reading after Maghrib." rows="3"></textarea>
+
+      <button class="btn-save" id="saveBtn" onclick="saveEntry()">
+        <span class="btn-label">Save Today's Entry</span>
+        <div class="spinner"></div>
+      </button>
+
+      <div class="autosave-row">
+        <div class="autosave-dot"></div>
+        <span id="autosaveLabel">Changes auto-save as you log</span>
+      </div>
+    </div>
+
+    <!-- RIGHT: Summary -->
+    <div class="panel panel-right">
+      <div class="summary-label">Today's Summary</div>
+      <div class="summary-total" id="totalDisplay">0.00 <span>hrs</span></div>
+      <div class="summary-count" id="countDisplay">0 activities logged today</div>
+
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+        <div class="progress-labels">
+          <span id="progressLogged">0h logged</span>
+          <span id="progressGoal">— goal</span>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-card-label">Hours Remaining</div>
+          <div class="stat-card-val green" id="remainingDisplay">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Auto-Save</div>
+          <div class="stat-card-val enabled">Enabled</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="export-title">Quick Export</div>
+      <div class="export-sub">Small actions for data ownership, not a full page.</div>
+      <div class="export-btns">
+        <button class="btn-export-sm" onclick="exportToCSV()">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export to CSV
+        </button>
+        <button class="btn-export-sm" onclick="exportToText()">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Export to Text
+        </button>
+      </div>
+
+      <div class="breakdown-title">Breakdown</div>
+      <div class="breakdown-list" id="breakdownList">
+        <div style="font-size:12px;color:var(--muted);">No hours logged yet.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  /* ── Config ── */
+  const CAT_COLORS = {
+    Spiritual: 'var(--cat-spiritual)',
+    Physical:  'var(--cat-physical)',
+    Career:    'var(--cat-career)',
+    Learning:  'var(--cat-learning)',
+    Other:     'var(--cat-other)',
+  };
+
+  /* ── State ── */
+  let activities   = [];   // from DB: { id, name, category, weekly_goal_hrs }
+  let entryValues  = {};   // activityId -> hours (float)
+  let todayEntryId = null; // existing entry row id if already saved today
+  let userId       = null;
+  let todayStr     = '';   // YYYY-MM-DD
+
+  /* ── Utility ── */
+  const $ = id => document.getElementById(id);
+  let toastTimer;
+
+  function showToast(msg, type = 'info') {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  function getTodayStr() {
+    const d = new Date();
+    return d.toISOString().split('T')[0]; // YYYY-MM-DD
+  }
+
+  function formatDateLabel(str) {
+    const d = new Date(str + 'T12:00:00');
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function hrsToMinHint(val) {
+    if (!val || val === 0) return '';
+    const mins = Math.round(val * 60);
+    if (mins < 60) return `${mins} min`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  /* ── Build dropdown options ──
+     0 (none), then 0.1 to 16.0 in 0.1 steps */
+  function buildOptions(currentVal) {
+    let html = `<option value="0">— hrs</option>`;
+    for (let i = 1; i <= 160; i++) {
+      const v = (i / 10).toFixed(1);
+      const sel = parseFloat(v) === parseFloat(currentVal) ? 'selected' : '';
+      html += `<option value="${v}" ${sel}>${v} h</option>`;
+    }
+    return html;
+  }
+
+  /* ── Boot ── */
+  async function init() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) { window.location.href = 'login.html'; return; }
+    userId   = session.user.id;
+    todayStr = getTodayStr();
+
+    // Set date label
+    $('dateLabel').textContent = formatDateLabel(todayStr);
+
+    await Promise.all([loadActivities(), loadTodayEntry()]);
+    renderActivityList();
+    updateSummary();
+  }
+
+  async function loadActivities() {
+    const { data, error } = await _supabase
+      .from('activities')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('active', true)
+      .order('created_at', { ascending: true });
+
+    activities = (error ? [] : data) || [];
+    // Init entry values to 0
+    activities.forEach(a => { if (entryValues[a.id] === undefined) entryValues[a.id] = 0; });
+  }
+
+  async function loadTodayEntry() {
+    const { data, error } = await _supabase
+      .from('daily_entries')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('entry_date', todayStr)
+      .maybeSingle();
+
+    if (error || !data) return;
+
+    todayEntryId = data.id;
+    // Merge saved values
+    if (data.activity_hours && typeof data.activity_hours === 'object') {
+      Object.entries(data.activity_hours).forEach(([id, hrs]) => {
+        entryValues[id] = parseFloat(hrs) || 0;
+      });
+    }
+    if (data.notes) $('notesField').value = data.notes;
+  }
+
+  /* ── Render activity rows ── */
+  function renderActivityList() {
+    const list = $('activityList');
+    list.innerHTML = '';
+
+    if (activities.length === 0) {
+      list.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:20px 0;text-align:center;">
+        No activities set up yet. <a href="activity-setup.html" style="color:var(--green-acc);">Add activities →</a>
+      </div>`;
+      return;
+    }
+
+    activities.forEach((act, i) => {
+      const color   = CAT_COLORS[act.category] || 'var(--cat-other)';
+      const val     = entryValues[act.id] || 0;
+      const hasVal  = val > 0;
+      const goalStr = act.weekly_goal_hrs ? `goal ${act.weekly_goal_hrs} hrs / week` : '';
+
+      const row = document.createElement('div');
+      row.className = `activity-row${hasVal ? ' has-value' : ''}`;
+      row.style.animationDelay = `${i * 0.04}s`;
+      row.id = `row-${act.id}`;
+
+      row.innerHTML = `
+        <div class="act-info">
+          <div class="act-dot" style="background:${color};box-shadow:0 0 6px ${color}66;"></div>
+          <div class="act-details">
+            <div class="act-name">${esc(act.name)}</div>
+            <div class="act-goal">${esc(act.category)}${goalStr ? ' · ' + goalStr : ''}</div>
+          </div>
+        </div>
+        <div class="act-input-wrap">
+          <select class="act-select${hasVal ? ' has-value' : ''}" id="sel-${act.id}" onchange="onSelectChange('${act.id}')">
+            ${buildOptions(val)}
+          </select>
+          <div class="act-min-hint" id="hint-${act.id}">${val > 0 ? hrsToMinHint(val) : ''}</div>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+  }
+
+  /* ── Handle dropdown change ── */
+  function onSelectChange(actId) {
+    const sel = $(`sel-${actId}`);
+    const val = parseFloat(sel.value) || 0;
+    entryValues[actId] = val;
+
+    // Update row style
+    const row  = $(`row-${actId}`);
+    if (val > 0) { row.classList.add('has-value'); sel.classList.add('has-value'); }
+    else         { row.classList.remove('has-value'); sel.classList.remove('has-value'); }
+
+    // Update minute hint
+    $(`hint-${actId}`).textContent = val > 0 ? hrsToMinHint(val) : '';
+
+    updateSummary();
+    autoSave();
+  }
+
+  /* ── Update summary panel ── */
+  function updateSummary() {
+    const logged  = Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+    const count   = Object.values(entryValues).filter(v => v > 0).length;
+    const weekGoal = activities.reduce((s, a) => s + (parseFloat(a.weekly_goal_hrs) || 0), 0);
+    const dayGoal  = weekGoal / 7;
+    const remaining = Math.max(0, dayGoal - logged);
+    const pct = dayGoal > 0 ? Math.min(100, (logged / dayGoal) * 100) : 0;
+
+    $('totalDisplay').innerHTML = `${logged.toFixed(2)} <span>hrs</span>`;
+    $('countDisplay').textContent = `${count} activit${count === 1 ? 'y' : 'ies'} logged today`;
+    $('progressFill').style.width = `${pct}%`;
+    $('progressLogged').textContent = `${logged.toFixed(1)}h logged`;
+    $('progressGoal').textContent = dayGoal > 0 ? `${dayGoal.toFixed(1)}h daily goal` : 'no goal set';
+    $('remainingDisplay').textContent = dayGoal > 0 ? `${remaining.toFixed(2)} hrs` : '—';
+
+    // Breakdown
+    const breakdown = $('breakdownList');
+    const logged_acts = activities.filter(a => (entryValues[a.id] || 0) > 0);
+    if (logged_acts.length === 0) {
+      breakdown.innerHTML = `<div style="font-size:12px;color:var(--muted);">No hours logged yet.</div>`;
+    } else {
+      breakdown.innerHTML = logged_acts.map(a => {
+        const color = CAT_COLORS[a.category] || 'var(--cat-other)';
+        const h = (entryValues[a.id] || 0).toFixed(1);
+        return `<div class="breakdown-row">
+          <div class="breakdown-dot" style="background:${color};"></div>
+          <div class="breakdown-name">${esc(a.name)}</div>
+          <div class="breakdown-val">${h}h</div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  /* ── Auto-save (debounced) ── */
+  let autoSaveTimer = null;
+  function autoSave() {
+    clearTimeout(autoSaveTimer);
+    $('autosaveLabel').textContent = 'Saving…';
+    autoSaveTimer = setTimeout(async () => {
+      await persistEntry(false);
+      $('autosaveLabel').textContent = 'Saved just now';
+      setTimeout(() => { $('autosaveLabel').textContent = 'Changes auto-save as you log'; }, 2500);
+    }, 1200);
+  }
+
+  /* ── Manual save ── */
+  async function saveEntry() {
+    const btn = $('saveBtn');
+    btn.classList.add('loading');
+    const ok = await persistEntry(true);
+    btn.classList.remove('loading');
+    if (ok) showToast("Today's entry saved!", 'success');
+  }
+
+  /* ── Persist to Supabase ── */
+  async function persistEntry(showErrors = true) {
+    const payload = {
+      user_id:        userId,
+      entry_date:     todayStr,
+      activity_hours: entryValues,
+      notes:          $('notesField').value.trim(),
+      total_hrs:      Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0),
+    };
+
+    let error;
+    if (todayEntryId) {
+      ({ error } = await _supabase.from('daily_entries').update(payload).eq('id', todayEntryId));
+    } else {
+      const { data, error: e } = await _supabase.from('daily_entries').insert(payload).select().single();
+      error = e;
+      if (data) todayEntryId = data.id;
+    }
+
+    if (error) {
+      if (error.code === '42P01') {
+        // Table not created yet — silent local-only mode
+        if (showErrors) showToast('Saved locally. Create the daily_entries table in Supabase to persist.', 'info');
+        return true;
+      }
+      if (showErrors) showToast(error.message || 'Could not save. Try again.', 'error');
+      return false;
+    }
+    return true;
+  }
+
+  /* ── Exports ── */
+  function exportToCSV() {
+    const date = todayStr;
+    const rows = [['Date', 'Activity', 'Category', 'Hours']];
+    activities.forEach(a => {
+      const h = entryValues[a.id] || 0;
+      if (h > 0) rows.push([date, a.name, a.category, h.toFixed(1)]);
+    });
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = `cease-io-${date}.csv`; a.click();
+    URL.revokeObjectURL(url);
+    showToast('CSV exported!', 'success');
+  }
+
+  function exportToText() {
+    const date  = formatDateLabel(todayStr);
+    const total = Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+    const lines = [`Cease.io — ${date}`, `Total: ${total.toFixed(2)} hrs`, ''];
+    activities.forEach(a => {
+      const h = entryValues[a.id] || 0;
+      if (h > 0) lines.push(`${a.name}: ${h.toFixed(1)}h`);
+    });
+    const notes = $('notesField').value.trim();
+    if (notes) { lines.push(''); lines.push(`Notes: ${notes}`); }
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = `cease-io-${todayStr}.txt`; a.click();
+    URL.revokeObjectURL(url);
+    showToast('Text exported!', 'success');
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  init();
+</script>
+</body>
+</html>

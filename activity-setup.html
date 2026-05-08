@@ -14,7 +14,7 @@
   const { createClient } = supabase;
   const _supabase = createClient(
     'https://zfdxwqwzhzgcdorppcsi.supabase.co',
-    'YOUR_PUBLISHABLE_KEY_HERE'
+    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-'
   );
 </script>
 
@@ -611,7 +611,7 @@
 
   function handleContinue() {
     if (activities.length === 0) { showToast('Add at least one activity before continuing.', 'error'); return; }
-    window.location.href = 'dashboard.html';
+    window.location.href = 'today.html';
   }
 
   init();
