@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Activity Setup — Cease.io</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const { createClient } = supabase;
+  const _supabase = createClient(
+    'https://zfdxwqwzhzgcdorppcsi.supabase.co',
+    'YOUR_PUBLISHABLE_KEY_HERE'
+  );
+</script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #1a1a1a;
+    --green-acc:   #2ecc71;
+    --border:      rgba(255,255,255,0.10);
+    --input-bg:    rgba(255,255,255,0.06);
+    --input-hover: rgba(255,255,255,0.10);
+    --text:        #ffffff;
+    --muted:       rgba(255,255,255,0.45);
+    --label:       rgba(255,255,255,0.65);
+    --err:         #e74c3c;
+    --font-head:   'Syne', sans-serif;
+    --font-body:   'DM Sans', sans-serif;
+    --radius:      14px;
+    --transition:  0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    --cat-spiritual: #a78bfa;
+    --cat-physical:  #f97316;
+    --cat-career:    #38bdf8;
+    --cat-learning:  #facc15;
+    --cat-other:     #94a3b8;
+  }
+
+  html, body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); overflow-x: hidden; }
+
+  .bg-scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.45; animation: drift 18s ease-in-out infinite alternate; }
+  .blob-1 { width: 520px; height: 420px; background: radial-gradient(circle at 40% 40%, #8b1a1a, #4a0e0e); top: -140px; left: -160px; }
+  .blob-2 { width: 380px; height: 340px; background: radial-gradient(circle at 60% 60%, #6b1515, #350808); bottom: -80px; right: -100px; animation-delay: -6s; }
+  .blob-3 { width: 260px; height: 220px; background: radial-gradient(circle at 50% 50%, #1a3a2a, #0d1f15); top: 40%; left: 60%; opacity: 0.3; animation-delay: -11s; }
+  @keyframes drift {
+    0%   { transform: translate(0,0) scale(1); }
+    33%  { transform: translate(20px,-18px) scale(1.03); }
+    66%  { transform: translate(-14px,12px) scale(0.97); }
+    100% { transform: translate(10px,-6px) scale(1.01); }
+  }
+
+  .page { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* Nav */
+  .topnav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(26,26,26,0.75);
+    backdrop-filter: blur(16px);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); }
+  .topnav-title { font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--text); opacity: 0.6; }
+  .topnav-actions { display: flex; gap: 10px; }
+  .btn-nav {
+    height: 36px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--border);
+    background: transparent; color: var(--text); font-family: var(--font-body); font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .btn-nav:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.2); }
+  .btn-nav.primary {
+    border-color: var(--green-acc); color: var(--green-acc);
+    font-family: var(--font-head); font-weight: 600;
+    position: relative; overflow: hidden;
+  }
+  .btn-nav.primary::before {
+    content: ''; position: absolute; inset: 0; background: var(--green-acc);
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1); z-index: 0;
+  }
+  .btn-nav.primary:hover::before { transform: scaleX(1); }
+  .btn-nav.primary:hover { color: #0d1f15; }
+  .btn-nav.primary span { position: relative; z-index: 1; }
+
+  /* Main grid */
+  .main {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+    gap: 28px; max-width: 1160px; margin: 0 auto; width: 100%; padding: 36px 28px;
+  }
+
+  /* Panels */
+  .panel {
+    background: rgba(30,28,28,0.62); border: 1px solid var(--border);
+    border-radius: 20px; padding: 30px 26px; backdrop-filter: blur(20px);
+    animation: cardIn 0.5s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  .panel:nth-child(2) { animation-delay: 0.08s; }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+  .panel-title { font-family: var(--font-head); font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+  .panel-sub { font-size: 12px; color: var(--muted); margin-bottom: 22px; line-height: 1.5; }
+
+  /* Form */
+  .field-group { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+  .field-label { font-size: 11px; font-weight: 600; color: var(--label); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; }
+  .field-input {
+    width: 100%; height: 46px; background: var(--input-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--font-body); font-size: 14px;
+    padding: 0 14px; outline: none;
+    transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+    -webkit-appearance: none;
+  }
+  .field-input::placeholder { color: var(--muted); }
+  .field-input:hover { background: var(--input-hover); border-color: rgba(255,255,255,0.18); }
+  .field-input:focus { border-color: var(--green-acc); background: rgba(46,204,113,0.05); box-shadow: 0 0 0 3px rgba(46,204,113,0.1); }
+  .field-input.error { border-color: var(--err); box-shadow: 0 0 0 3px rgba(231,76,60,0.1); }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .field-select {
+    width: 100%; height: 46px; background: var(--input-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--font-body); font-size: 14px;
+    padding: 0 36px 0 14px; outline: none; cursor: pointer;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.4)' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+    transition: border-color var(--transition), background var(--transition);
+  }
+  .field-select option { background: #222; color: #fff; }
+  .field-select:hover { background-color: var(--input-hover); border-color: rgba(255,255,255,0.18); }
+  .field-select:focus { border-color: var(--green-acc); box-shadow: 0 0 0 3px rgba(46,204,113,0.1); outline: none; }
+
+  .cat-preview {
+    display: flex; align-items: center; gap: 7px;
+    margin-top: 7px; font-size: 11.5px; color: var(--muted);
+    min-height: 18px; transition: opacity 0.2s;
+  }
+  .cat-dot-prev { width: 8px; height: 8px; border-radius: 50%; transition: background 0.2s; }
+
+  .goal-wrap { position: relative; }
+  .goal-wrap .field-input { padding-right: 42px; }
+  .goal-unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+
+  .status-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--input-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px;
+  }
+  .status-info { display: flex; flex-direction: column; gap: 2px; }
+  .status-label { font-size: 13.5px; font-weight: 500; }
+  .status-hint { font-size: 11px; color: var(--muted); }
+  .toggle-sw { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+  .toggle-sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .toggle-track {
+    position: absolute; inset: 0; background: rgba(255,255,255,0.12); border-radius: 24px;
+    transition: background 0.2s; cursor: pointer;
+  }
+  .toggle-track::after {
+    content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; top: 3px; left: 3px; transition: transform 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+  .toggle-sw input:checked + .toggle-track { background: var(--green-acc); }
+  .toggle-sw input:checked + .toggle-track::after { transform: translateX(18px); }
+
+  .btn-save {
+    width: 100%; height: 48px; margin-top: 4px;
+    border: 1.5px solid var(--green-acc); border-radius: var(--radius);
+    background: transparent; color: var(--green-acc);
+    font-family: var(--font-head); font-weight: 600; font-size: 15px; letter-spacing: 0.02em;
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: color var(--transition), transform var(--transition), box-shadow var(--transition);
+  }
+  .btn-save::before {
+    content: ''; position: absolute; inset: 0; background: var(--green-acc);
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 0.28s cubic-bezier(0.4,0,0.2,1); z-index: 0;
+  }
+  .btn-save:hover::before { transform: scaleX(1); }
+  .btn-save:hover { color: #0d1f15; box-shadow: 0 6px 24px rgba(46,204,113,0.25); }
+  .btn-save:active { transform: scale(0.985); }
+  .btn-save span { position: relative; z-index: 1; }
+  .btn-save.loading { pointer-events: none; opacity: 0.7; }
+  .btn-save .spinner {
+    display: none; width: 18px; height: 18px; border: 2px solid currentColor;
+    border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite;
+    position: relative; z-index: 1; margin: 0 auto;
+  }
+  .btn-save.loading .btn-label { display: none; }
+  .btn-save.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Edit banner */
+  .edit-banner {
+    display: none; align-items: center; justify-content: space-between;
+    background: rgba(46,204,113,0.08); border: 1px solid rgba(46,204,113,0.25);
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+    font-size: 12px; color: var(--green-acc);
+  }
+  .edit-banner.show { display: flex; }
+  .btn-cancel { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; font-family: var(--font-body); padding: 0; transition: color 0.2s; }
+  .btn-cancel:hover { color: var(--text); }
+
+  /* Right panel */
+  .cat-legend { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 18px; }
+  .cat-pill {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 20px; font-size: 11px; font-weight: 500; border: 1px solid;
+  }
+  .cat-pill-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+  .list-header {
+    display: grid; grid-template-columns: 14px 1fr auto 60px 64px;
+    gap: 8px; align-items: center; padding: 0 12px 8px;
+    font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.07em; text-transform: uppercase;
+    border-bottom: 1px solid var(--border); margin-bottom: 8px;
+  }
+
+  .activity-list { display: flex; flex-direction: column; gap: 7px; max-height: 490px; overflow-y: auto; padding-right: 2px; }
+  .activity-list::-webkit-scrollbar { width: 3px; }
+  .activity-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  .activity-item {
+    display: grid; grid-template-columns: 14px 1fr auto 60px 64px;
+    gap: 8px; align-items: center; padding: 11px 12px;
+    background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px;
+    transition: border-color var(--transition), background var(--transition);
+    animation: itemIn 0.3s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  @keyframes itemIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+  .activity-item:hover { background: var(--input-hover); border-color: rgba(255,255,255,0.16); }
+  .activity-item.inactive { opacity: 0.42; }
+
+  .act-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .act-info { min-width: 0; }
+  .act-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act-cat { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  .act-status { display: flex; align-items: center; }
+  .act-status-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .act-goal { font-family: var(--font-head); font-size: 12.5px; font-weight: 600; color: var(--green-acc); text-align: right; }
+  .act-actions { display: flex; gap: 5px; justify-content: flex-end; }
+  .btn-icon {
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: color var(--transition), background var(--transition), border-color var(--transition);
+  }
+  .btn-icon:hover { color: var(--text); background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.2); }
+  .btn-icon.del:hover { color: var(--err); border-color: rgba(231,76,60,0.35); background: rgba(231,76,60,0.06); }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 44px 20px; color: var(--muted); gap: 10px;
+  }
+  .empty-state svg { opacity: 0.28; }
+  .empty-state p { font-size: 12.5px; line-height: 1.6; max-width: 190px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1e1e1e; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 12px 20px; font-size: 13px; color: var(--text);
+    z-index: 100; transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.3s;
+    opacity: 0; white-space: nowrap; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.error   { border-color: rgba(231,76,60,0.4); }
+  .toast.success { border-color: rgba(46,204,113,0.4); }
+  .toast.info    { border-color: rgba(46,204,113,0.3); }
+
+  @media (max-width: 767px) {
+    .main { grid-template-columns: 1fr; padding: 20px 16px 40px; gap: 20px; }
+    .topnav { padding: 14px 18px; }
+    .topnav-title { display: none; }
+    .panel { padding: 22px 18px; }
+    .field-row { grid-template-columns: 1fr; }
+    .list-header { display: none; }
+    .activity-item { grid-template-columns: 12px 1fr auto 52px 58px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-scene">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="page">
+
+  <nav class="topnav">
+    <span class="topnav-brand">Cease.io</span>
+    <span class="topnav-title">Activity Setup</span>
+    <div class="topnav-actions">
+      <button class="btn-nav" onclick="signOut()">Sign out</button>
+      <button class="btn-nav primary" id="continueBtn" onclick="handleContinue()">
+        <span>Continue →</span>
+      </button>
+    </div>
+  </nav>
+
+  <div class="main">
+
+    <!-- LEFT: form -->
+    <div class="panel">
+      <div class="panel-title">Add New Activity</div>
+      <div class="panel-sub">Set up the habits and activities you want to track weekly. Color is tied to category so time investment reads at a glance.</div>
+
+      <div class="edit-banner" id="editBanner">
+        <span>Editing activity</span>
+        <button class="btn-cancel" onclick="cancelEdit()">Cancel</button>
+      </div>
+
+      <div class="field-group">
+
+        <div>
+          <div class="field-label">Activity Name</div>
+          <input class="field-input" type="text" id="actName" placeholder="e.g. Prayer, Gym, Reading" maxlength="40" />
+        </div>
+
+        <div class="field-row">
+          <div>
+            <div class="field-label">Category</div>
+            <select class="field-select" id="actCategory" onchange="onCatChange()">
+              <option value="">Select category</option>
+              <option value="Spiritual">Spiritual</option>
+              <option value="Physical">Physical</option>
+              <option value="Career">Career</option>
+              <option value="Learning">Learning</option>
+              <option value="Other">Other</option>
+            </select>
+            <div class="cat-preview" id="catPreview" style="opacity:0;">
+              <div class="cat-dot-prev" id="catDot"></div>
+              <span id="catLabel"></span>
+            </div>
+          </div>
+          <div>
+            <div class="field-label">Weekly Goal</div>
+            <div class="goal-wrap">
+              <input class="field-input" type="number" id="actGoal" placeholder="8" min="0.5" max="168" step="0.5" />
+              <span class="goal-unit">hrs / wk</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-label">Status</div>
+          <div class="status-row">
+            <div class="status-info">
+              <span class="status-label" id="statusLabel">Active</span>
+              <span class="status-hint">Activity appears in your weekly timesheet</span>
+            </div>
+            <label class="toggle-sw">
+              <input type="checkbox" id="actActive" checked onchange="onStatusChange()" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+
+      </div>
+
+      <button class="btn-save" id="saveBtn" onclick="saveActivity()">
+        <span class="btn-label">Save Activity</span>
+        <div class="spinner"></div>
+      </button>
+    </div>
+
+    <!-- RIGHT: list -->
+    <div class="panel">
+      <div class="panel-title">Existing Activities</div>
+      <div class="panel-sub">Manage your habits and update weekly goals. Activities are color-coded by category.</div>
+
+      <div class="cat-legend">
+        <div class="cat-pill" style="color:var(--cat-spiritual);border-color:rgba(167,139,250,0.3);background:rgba(167,139,250,0.06);">
+          <div class="cat-pill-dot" style="background:var(--cat-spiritual);"></div>Spiritual
+        </div>
+        <div class="cat-pill" style="color:var(--cat-physical);border-color:rgba(249,115,22,0.3);background:rgba(249,115,22,0.06);">
+          <div class="cat-pill-dot" style="background:var(--cat-physical);"></div>Physical
+        </div>
+        <div class="cat-pill" style="color:var(--cat-career);border-color:rgba(56,189,248,0.3);background:rgba(56,189,248,0.06);">
+          <div class="cat-pill-dot" style="background:var(--cat-career);"></div>Career
+        </div>
+        <div class="cat-pill" style="color:var(--cat-learning);border-color:rgba(250,204,21,0.3);background:rgba(250,204,21,0.06);">
+          <div class="cat-pill-dot" style="background:var(--cat-learning);"></div>Learning
+        </div>
+        <div class="cat-pill" style="color:var(--cat-other);border-color:rgba(148,163,184,0.3);background:rgba(148,163,184,0.06);">
+          <div class="cat-pill-dot" style="background:var(--cat-other);"></div>Other
+        </div>
+      </div>
+
+      <div class="list-header">
+        <span></span>
+        <span>Activity</span>
+        <span>Status</span>
+        <span style="text-align:right;">Goal</span>
+        <span style="text-align:right;">Actions</span>
+      </div>
+
+      <div class="activity-list" id="activityList">
+        <div class="empty-state" id="emptyState">
+          <svg width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <p>No activities yet. Add your first one on the left.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const CAT_COLORS = {
+    Spiritual: 'var(--cat-spiritual)',
+    Physical:  'var(--cat-physical)',
+    Career:    'var(--cat-career)',
+    Learning:  'var(--cat-learning)',
+    Other:     'var(--cat-other)',
+  };
+
+  let activities = [];
+  let editingId  = null;
+  let userId     = null;
+
+  const $ = id => document.getElementById(id);
+  let toastTimer;
+
+  function showToast(msg, type = 'info') {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  /* ── Boot ── */
+  async function init() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) { window.location.href = 'login.html'; return; }
+    userId = session.user.id;
+    await loadActivities();
+  }
+
+  async function loadActivities() {
+    const { data, error } = await _supabase
+      .from('activities')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+
+    activities = (error ? [] : data) || [];
+    renderList();
+  }
+
+  /* ── UI helpers ── */
+  function onCatChange() {
+    const cat = $('actCategory').value;
+    if (cat && CAT_COLORS[cat]) {
+      $('catDot').style.background = CAT_COLORS[cat];
+      $('catLabel').textContent = cat;
+      $('catPreview').style.opacity = '1';
+    } else {
+      $('catPreview').style.opacity = '0';
+    }
+  }
+
+  function onStatusChange() {
+    $('statusLabel').textContent = $('actActive').checked ? 'Active' : 'Inactive';
+  }
+
+  /* ── Save ── */
+  async function saveActivity() {
+    const name     = $('actName').value.trim();
+    const category = $('actCategory').value;
+    const goal     = parseFloat($('actGoal').value);
+    const active   = $('actActive').checked;
+
+    $('actName').classList.remove('error');
+    $('actGoal').classList.remove('error');
+
+    if (!name)           { $('actName').classList.add('error'); showToast('Enter an activity name.', 'error'); return; }
+    if (!category)       { showToast('Select a category.', 'error'); return; }
+    if (!goal || goal <= 0) { $('actGoal').classList.add('error'); showToast('Enter a valid weekly goal.', 'error'); return; }
+
+    const btn = $('saveBtn');
+    btn.classList.add('loading');
+
+    const payload = { user_id: userId, name, category, weekly_goal_hrs: goal, active };
+
+    let error;
+    if (editingId) {
+      ({ error } = await _supabase.from('activities').update(payload).eq('id', editingId));
+    } else {
+      ({ error } = await _supabase.from('activities').insert(payload));
+    }
+
+    btn.classList.remove('loading');
+
+    if (error) {
+      if (error.code === '42P01') {
+        // Table not created yet — work locally
+        if (editingId) {
+          const idx = activities.findIndex(a => a.id === editingId);
+          if (idx > -1) activities[idx] = { ...activities[idx], ...payload };
+        } else {
+          activities.push({ ...payload, id: Date.now().toString() });
+        }
+        showToast((editingId ? 'Updated' : 'Saved') + ' locally. Create the activities table in Supabase to persist.', 'info');
+        cancelEdit(); renderList(); return;
+      }
+      showToast(error.message || 'Something went wrong.', 'error'); return;
+    }
+
+    showToast(editingId ? 'Activity updated!' : 'Activity saved!', 'success');
+    cancelEdit();
+    await loadActivities();
+  }
+
+  /* ── Edit ── */
+  function editActivity(id) {
+    const act = activities.find(a => a.id === id);
+    if (!act) return;
+    editingId = id;
+    $('actName').value     = act.name;
+    $('actCategory').value = act.category;
+    $('actGoal').value     = act.weekly_goal_hrs;
+    $('actActive').checked = act.active !== false;
+    onCatChange(); onStatusChange();
+    $('editBanner').classList.add('show');
+    $('saveBtn').querySelector('.btn-label').textContent = 'Update Activity';
+    $('actName').focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    $('actName').value = ''; $('actCategory').value = ''; $('actGoal').value = '';
+    $('actActive').checked = true;
+    $('catPreview').style.opacity = '0';
+    $('statusLabel').textContent = 'Active';
+    $('editBanner').classList.remove('show');
+    $('saveBtn').querySelector('.btn-label').textContent = 'Save Activity';
+  }
+
+  /* ── Delete ── */
+  async function deleteActivity(id) {
+    if (!confirm('Remove this activity?')) return;
+    const { error } = await _supabase.from('activities').delete().eq('id', id);
+    if (error && error.code !== '42P01') {
+      activities = activities.filter(a => a.id !== id); renderList();
+      showToast('Removed locally.', 'info'); return;
+    }
+    showToast('Activity removed.', 'info');
+    await loadActivities();
+  }
+
+  /* ── Render ── */
+  function renderList() {
+    const list = $('activityList');
+    [...list.querySelectorAll('.activity-item')].forEach(el => el.remove());
+
+    if (activities.length === 0) { $('emptyState').style.display = 'flex'; return; }
+    $('emptyState').style.display = 'none';
+
+    activities.forEach((act, i) => {
+      const color   = CAT_COLORS[act.category] || 'var(--cat-other)';
+      const isActive = act.active !== false;
+      const el = document.createElement('div');
+      el.className = `activity-item${isActive ? '' : ' inactive'}`;
+      el.style.animationDelay = `${i * 0.035}s`;
+      el.innerHTML = `
+        <div class="act-dot" style="background:${color};box-shadow:0 0 5px ${color}55;"></div>
+        <div class="act-info">
+          <div class="act-name">${esc(act.name)}</div>
+          <div class="act-cat">${esc(act.category || 'Uncategorized')}</div>
+        </div>
+        <div class="act-status">
+          <div class="act-status-dot" style="background:${isActive ? 'var(--green-acc)' : 'var(--muted)'};width:6px;height:6px;border-radius:50%;"></div>
+        </div>
+        <div class="act-goal">${act.weekly_goal_hrs}h</div>
+        <div class="act-actions">
+          <button class="btn-icon" title="Edit" onclick="editActivity('${act.id}')">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="btn-icon del" title="Delete" onclick="deleteActivity('${act.id}')">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+        </div>
+      `;
+      list.appendChild(el);
+    });
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  async function signOut() {
+    await _supabase.auth.signOut();
+    window.location.href = 'login.html';
+  }
+
+  function handleContinue() {
+    if (activities.length === 0) { showToast('Add at least one activity before continuing.', 'error'); return; }
+    window.location.href = 'dashboard.html';
+  }
+
+  init();
+</script>
+</body>
+</html>
