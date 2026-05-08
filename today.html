@@ -44,17 +44,133 @@
 
   html, body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); overflow-x: hidden; }
 
-  /* ── Background ── */
-  .bg-scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.4; animation: drift 18s ease-in-out infinite alternate; }
-  .blob-1 { width: 560px; height: 440px; background: radial-gradient(circle at 40% 40%, #8b1a1a, #4a0e0e); top: -160px; left: -180px; }
-  .blob-2 { width: 400px; height: 360px; background: radial-gradient(circle at 60% 60%, #6b1515, #350808); bottom: -100px; right: -120px; animation-delay: -6s; }
-  .blob-3 { width: 280px; height: 240px; background: radial-gradient(circle at 50% 50%, #0d2a18, #061a0e); top: 35%; left: 55%; opacity: 0.35; animation-delay: -11s; }
-  @keyframes drift {
-    0%   { transform: translate(0,0) scale(1); }
-    33%  { transform: translate(18px,-16px) scale(1.03); }
-    66%  { transform: translate(-12px,10px) scale(0.97); }
-    100% { transform: translate(8px,-5px) scale(1.01); }
+  /* ══════════════════════════════════════════
+     ANIMATED BACKGROUND SYSTEM
+  ══════════════════════════════════════════ */
+  .bg-scene {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 0; overflow: hidden;
+    background: #1a1a1a;
+  }
+  .bg-scene::after {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+    opacity: 0.55; mix-blend-mode: overlay; pointer-events: none; z-index: 10;
+  }
+  .bg-scene::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.65) 100%);
+    z-index: 5; animation: vignetteBreath 8s ease-in-out infinite alternate;
+  }
+  @keyframes vignetteBreath { 0% { opacity: 0.7; } 100% { opacity: 1; } }
+
+  .blob { position: absolute; border-radius: 50%; filter: blur(80px); will-change: transform, border-radius, opacity; }
+
+  .blob-1 {
+    width: 680px; height: 560px;
+    background: radial-gradient(circle at 38% 42%, #9b1a1a, #5a0c0c 55%, transparent);
+    top: -200px; left: -220px; opacity: 0.7;
+    animation: blob1move 22s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob1morph 14s ease-in-out infinite alternate;
+  }
+  @keyframes blob1move {
+    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
+    25%  { transform: translate(60px,40px) scale(1.08) rotate(8deg); }
+    50%  { transform: translate(30px,-30px) scale(0.95) rotate(-4deg); }
+    75%  { transform: translate(80px,20px) scale(1.05) rotate(12deg); }
+    100% { transform: translate(20px,50px) scale(1.02) rotate(-6deg); }
+  }
+  @keyframes blob1morph {
+    0%   { border-radius: 50% 50% 50% 50%; }
+    33%  { border-radius: 60% 40% 55% 45%; }
+    66%  { border-radius: 45% 55% 40% 60%; }
+    100% { border-radius: 55% 45% 60% 40%; }
+  }
+
+  .blob-2 {
+    width: 500px; height: 440px;
+    background: radial-gradient(circle at 62% 58%, #7a1212, #3d0808 55%, transparent);
+    bottom: -120px; right: -140px; opacity: 0.65;
+    animation: blob2move 28s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob2morph 18s ease-in-out infinite alternate;
+    animation-delay: -8s, -4s;
+  }
+  @keyframes blob2move {
+    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
+    20%  { transform: translate(-50px,-40px) scale(1.1) rotate(-10deg); }
+    40%  { transform: translate(-20px,-70px) scale(0.92) rotate(5deg); }
+    60%  { transform: translate(-80px,-30px) scale(1.06) rotate(-15deg); }
+    80%  { transform: translate(-30px,-60px) scale(0.98) rotate(8deg); }
+    100% { transform: translate(-60px,-20px) scale(1.04) rotate(-5deg); }
+  }
+  @keyframes blob2morph {
+    0%   { border-radius: 50% 50% 50% 50%; }
+    33%  { border-radius: 40% 60% 45% 55%; }
+    66%  { border-radius: 58% 42% 62% 38%; }
+    100% { border-radius: 44% 56% 38% 62%; }
+  }
+
+  .blob-3 {
+    width: 360px; height: 320px;
+    background: radial-gradient(circle at 50% 50%, #c0251a, #6b0f0f 50%, transparent);
+    top: 35%; left: 55%; opacity: 0.35;
+    animation: blob3move 34s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob3morph 20s ease-in-out infinite alternate;
+    animation-delay: -14s, -9s;
+  }
+  @keyframes blob3move {
+    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
+    16%  { transform: translate(-80px,60px) scale(1.15) rotate(20deg); }
+    33%  { transform: translate(50px,-90px) scale(0.88) rotate(-12deg); }
+    50%  { transform: translate(-100px,-40px) scale(1.2) rotate(30deg); }
+    66%  { transform: translate(70px,80px) scale(0.9) rotate(-25deg); }
+    83%  { transform: translate(-60px,100px) scale(1.1) rotate(15deg); }
+    100% { transform: translate(90px,-60px) scale(0.95) rotate(-18deg); }
+  }
+  @keyframes blob3morph {
+    0%   { border-radius: 50% 50% 50% 50%; }
+    25%  { border-radius: 65% 35% 50% 50%; }
+    50%  { border-radius: 40% 60% 65% 35%; }
+    75%  { border-radius: 55% 45% 35% 65%; }
+    100% { border-radius: 48% 52% 58% 42%; }
+  }
+
+  .blob-4 {
+    width: 260px; height: 220px;
+    background: radial-gradient(circle at 50% 50%, #e03020, #8b1a10 50%, transparent);
+    top: -60px; right: 10%; opacity: 0.22;
+    animation: blob4move 19s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob4morph 11s ease-in-out infinite alternate;
+    animation-delay: -5s, -2s;
+  }
+  @keyframes blob4move {
+    0%   { transform: translate(0px,0px) scale(1); }
+    33%  { transform: translate(-40px,60px) scale(1.18); }
+    66%  { transform: translate(30px,90px) scale(0.85); }
+    100% { transform: translate(-20px,40px) scale(1.05); }
+  }
+  @keyframes blob4morph {
+    0%   { border-radius: 50% 50% 50% 50%; }
+    50%  { border-radius: 70% 30% 55% 45%; }
+    100% { border-radius: 42% 58% 38% 62%; }
+  }
+
+  .blob-5 {
+    width: 300px; height: 260px;
+    background: radial-gradient(circle at 50% 50%, #6b0e0e, #300505 55%, transparent);
+    bottom: 5%; left: 20%; opacity: 0.3;
+    animation: blob5move 25s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob5morph 16s ease-in-out infinite alternate;
+    animation-delay: -18s, -7s;
+  }
+  @keyframes blob5move {
+    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
+    40%  { transform: translate(70px,-50px) scale(1.12) rotate(22deg); }
+    70%  { transform: translate(-40px,-80px) scale(0.9) rotate(-14deg); }
+    100% { transform: translate(50px,-30px) scale(1.06) rotate(10deg); }
+  }
+  @keyframes blob5morph {
+    0%   { border-radius: 50% 50% 50% 50%; }
+    33%  { border-radius: 38% 62% 52% 48%; }
+    66%  { border-radius: 56% 44% 40% 60%; }
+    100% { border-radius: 48% 52% 62% 38%; }
   }
 
   /* ── Layout ── */
@@ -309,7 +425,10 @@
   <div class="blob blob-1"></div>
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
+  <div class="blob blob-4"></div>
+  <div class="blob blob-5"></div>
 </div>
+
 
 <div class="toast" id="toast"></div>
 
@@ -334,6 +453,12 @@
       <button class="btn-export" onclick="exportToCSV()">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Export
+      </button>
+      <button class="btn-nav" onclick="window.location.href='activity-setup.html'" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:background 0.22s,border-color 0.22s,color 0.22s;" onmouseover="this.style.color='var(--text)';this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.color='var(--muted)';this.style.background='transparent'">
+        Manage Activities
+      </button>
+      <button onclick="signOut()" style="height:34px;padding:0 14px;border-radius:9px;border:1px solid rgba(231,76,60,0.3);background:transparent;color:rgba(231,76,60,0.7);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:background 0.22s,border-color 0.22s,color 0.22s;" onmouseover="this.style.color='#e74c3c';this.style.borderColor='rgba(231,76,60,0.6)';this.style.background='rgba(231,76,60,0.06)'" onmouseout="this.style.color='rgba(231,76,60,0.7)';this.style.borderColor='rgba(231,76,60,0.3)';this.style.background='transparent'">
+        Sign out
       </button>
     </div>
   </nav>
@@ -711,6 +836,11 @@
 
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  async function signOut() {
+    await _supabase.auth.signOut();
+    window.location.href = 'login.html';
   }
 
   init();
