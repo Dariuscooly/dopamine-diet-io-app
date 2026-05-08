@@ -7,6 +7,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const { createClient } = supabase;
+  const _supabase = createClient(
+    'https://zfdxwqwzhzgcdorppcsi.supabase.co',
+    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-' // Replace with your full sb_publishable_... key
+  );
+</script>
+
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -161,7 +172,6 @@
     transition: color var(--transition);
     display: flex; align-items: center; justify-content: center;
   }
-  /* When field has error/strength bar, icon should stay at input top */
   .field-wrap:has(.pw-strength) .field-icon,
   .field-wrap:has(.field-error) .field-icon {
     top: 25px;
@@ -422,7 +432,6 @@
     0%   { transform: scale(1);   opacity: 0.6; }
     100% { transform: scale(1.35); opacity: 0; }
   }
-
   @keyframes popIn {
     from { transform: scale(0.5); opacity: 0; }
     to   { transform: scale(1); opacity: 1; }
@@ -687,9 +696,7 @@
     <div class="right-panel">
       <div class="card">
 
-        <!-- ─────────────────────────────────────────────
-             STATE 1: Sign Up Form
-        ───────────────────────────────────────────── -->
+        <!-- STATE 1: Sign Up Form -->
         <div id="formState">
           <div class="card-header">
             <h1>Sign Up</h1>
@@ -781,21 +788,16 @@
           </div>
 
           <div class="card-footer">
-            Already have an account? <a href="/login">Login</a>
+            Already have an account? <a href="login.html">Login</a>
           </div>
 
           <div class="watermark">Cease.io alpha</div>
         </div>
 
-        <!-- ─────────────────────────────────────────────
-             STATE 2: Email Verification Pending
-             Shown after successful account creation.
-             User must verify before they can log in.
-        ───────────────────────────────────────────── -->
+        <!-- STATE 2: Email Verification Pending -->
         <div class="verify-state" id="verifyState">
 
           <div class="verify-envelope">
-            <!-- Envelope icon -->
             <svg width="30" height="30" fill="none" stroke="#2ecc71" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
               <rect x="2" y="4" width="20" height="16" rx="2"/>
               <polyline points="2,4 12,13 22,4"/>
@@ -829,7 +831,7 @@
           </div>
 
           <!-- Back to Login -->
-          <a href="/login" class="btn-outline" id="backToLoginBtn">
+          <a href="login.html" class="btn-outline" id="backToLoginBtn">
             <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12,5 5,12 12,19"/></svg>
             Back to Login
           </a>
@@ -965,11 +967,9 @@
     if (conf.length > 0 && pw !== conf) showError('confirmPassword');
   });
 
-  /* ────────────────────────────────────────────────────
-     EMAIL VERIFICATION COUNTDOWN + RESEND
-  ──────────────────────────────────────────────────── */
+  /* ── Email verification countdown + resend ── */
   let countdownInterval = null;
-  let resendCooldown = 60; // seconds
+  let resendCooldown = 60;
 
   function startCountdown(seconds = 60) {
     resendCooldown = seconds;
@@ -1000,21 +1000,18 @@
     startCountdown(60);
   }
 
-  /* Resend email button */
+  /* ── Resend email ── */
   $('resendBtn').addEventListener('click', async () => {
     const email = $('verifyEmailText').textContent;
     $('resendBtn').disabled = true;
 
     try {
-      // ── Supabase resend ──────────────────────────────────────
-      // const { error } = await supabase.auth.resend({
-      //   type: 'signup',
-      //   email: email,
-      // });
-      // if (error) throw error;
-      // ────────────────────────────────────────────────────────
+      const { error } = await _supabase.auth.resend({
+        type: 'signup',
+        email: email,
+      });
+      if (error) throw error;
 
-      await new Promise(r => setTimeout(r, 900)); // simulated delay
       showToast('Verification email resent!', 'success');
       startCountdown(60);
     } catch (err) {
@@ -1047,31 +1044,18 @@
     btn.classList.add('loading');
 
     try {
-      // ── Supabase sign-up with email confirmation ─────────────
-      //
-      // const { data, error } = await supabase.auth.signUp({
-      //   email,
-      //   password: pw,
-      //   options: {
-      //     data: { full_name: name },
-      //     // emailRedirectTo tells Supabase where to send the user
-      //     // after they click the verification link in their email.
-      //     // Point this at your /login page:
-      //     emailRedirectTo: `${window.location.origin}/login`,
-      //   },
-      // });
-      //
-      // if (error) throw error;
-      //
-      // Supabase automatically sends the confirmation email.
-      // Do NOT redirect to the dashboard here — wait for verification.
-      // ────────────────────────────────────────────────────────
+      const { data, error } = await _supabase.auth.signUp({
+        email,
+        password: pw,
+        options: {
+          data: { full_name: name },
+          emailRedirectTo: 'http://127.0.0.1:8080/login.html',
+        },
+      });
 
-      await new Promise(r => setTimeout(r, 1800)); // simulated delay
+      if (error) throw error;
 
       btn.classList.remove('loading');
-
-      /* Transition to the verification pending screen */
       showVerifyState(email);
 
     } catch (err) {
@@ -1081,14 +1065,28 @@
   });
 
   /* ── Social buttons ── */
-  $('googleBtn').addEventListener('click', () => {
-    showToast('Redirecting to Google…', 'info');
-    // supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/login` } })
+  $('googleBtn').addEventListener('click', async () => {
+    try {
+      const { error } = await _supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: 'http://127.0.0.1:8080/login.html' }
+      });
+      if (error) throw error;
+    } catch (err) {
+      showToast(err.message || 'Google sign-in failed.', 'error');
+    }
   });
 
-  $('appleBtn').addEventListener('click', () => {
-    showToast('Redirecting to Apple…', 'info');
-    // supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: `${window.location.origin}/login` } })
+  $('appleBtn').addEventListener('click', async () => {
+    try {
+      const { error } = await _supabase.auth.signInWithOAuth({
+        provider: 'apple',
+        options: { redirectTo: 'http://127.0.0.1:8080/login.html' }
+      });
+      if (error) throw error;
+    } catch (err) {
+      showToast(err.message || 'Apple sign-in failed.', 'error');
+    }
   });
 </script>
 </body>
