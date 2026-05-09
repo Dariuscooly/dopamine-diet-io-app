@@ -207,6 +207,40 @@
     .shooting-star::after { animation: none !important; }
   }
 
+  .page { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── Nav ── */
+  .topnav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; border-bottom: 1px solid var(--border);
+    background: rgba(26,26,26,0.8); backdrop-filter: blur(16px);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .nav-left { display: flex; align-items: center; gap: 20px; }
+  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); }
+  .nav-links { display: flex; gap: 4px; }
+  .nav-link {
+    height: 32px; padding: 0 12px; border-radius: 8px; border: none;
+    background: transparent; color: var(--muted); font-family: var(--font-body);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: color var(--transition), background var(--transition);
+    text-decoration: none; display: flex; align-items: center;
+  }
+  .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .nav-link.active { color: var(--green-acc); background: rgba(46,204,113,0.08); }
+  .topnav-title { font-family: var(--font-head); font-size: 13px; font-weight: 700; color: var(--label); letter-spacing: 0.04em; }
+  .topnav-actions { display: flex; align-items: center; gap: 8px; }
+  .btn-nav {
+    height: 32px; padding: 0 14px; border-radius: 8px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); font-family: var(--font-body); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: color var(--transition), background var(--transition), border-color var(--transition);
+    text-decoration: none; display: flex; align-items: center; gap: 5px;
+  }
+  .btn-nav:hover { color: var(--text); background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.18); }
+  .btn-nav.primary { border-color: rgba(46,204,113,0.5); color: var(--green-acc); }
+  .btn-nav.primary:hover { background: rgba(46,204,113,0.1); border-color: var(--green-acc); }
+
   .main {
     flex: 1; display: grid; grid-template-columns: 1fr 1fr;
     gap: 28px; max-width: 1160px; margin: 0 auto; width: 100%; padding: 36px 28px;
