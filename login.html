@@ -22,7 +22,7 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:          #1a1a1a;
+    --bg: #060a14;
     --green-acc:   #2ecc71;
     --border:      rgba(255,255,255,0.12);
     --input-bg:    rgba(255,255,255,0.06);
@@ -40,127 +40,166 @@
 
   html, body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); overflow-x: hidden; }
 
-  /* ANIMATED BACKGROUND SYSTEM */
+  /* ══════════════════════════════════════
+     NEBULA BACKGROUND  (perf-safe, CSS-only)
+  ══════════════════════════════════════ */
   .bg-scene {
     position: fixed; inset: 0;
     pointer-events: none; z-index: 0; overflow: hidden;
-    background: #1a1a1a;
+    /* Dark navy-teal space base — matches the image's deep background */
+    background:
+      /* Warm amber + white star field — two tiling layers for density */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Ccircle cx='14'  cy='32'  r='0.55' fill='%23ffd280' opacity='.60'/%3E%3Ccircle cx='58'  cy='9'   r='0.40' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='102' cy='67'  r='0.70' fill='%23ffe4b5' opacity='.55'/%3E%3Ccircle cx='148' cy='22'  r='0.45' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='196' cy='88'  r='0.80' fill='%23ffc87a' opacity='.60'/%3E%3Ccircle cx='244' cy='44'  r='0.35' fill='%23fff'    opacity='.40'/%3E%3Ccircle cx='290' cy='118' r='0.65' fill='%23ffe4b5' opacity='.55'/%3E%3Ccircle cx='338' cy='28'  r='0.50' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='384' cy='75'  r='0.75' fill='%23ffd280' opacity='.50'/%3E%3Ccircle cx='432' cy='138' r='0.40' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='478' cy='55'  r='0.60' fill='%23ffc87a' opacity='.55'/%3E%3Ccircle cx='524' cy='95'  r='0.85' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='572' cy='148' r='0.45' fill='%23ffe4b5' opacity='.50'/%3E%3Ccircle cx='620' cy='38'  r='0.55' fill='%23fff'    opacity='.60'/%3E%3Ccircle cx='668' cy='112' r='0.70' fill='%23ffd280' opacity='.45'/%3E%3Ccircle cx='28'  cy='165' r='0.65' fill='%23fff'    opacity='.40'/%3E%3Ccircle cx='74'  cy='212' r='0.45' fill='%23ffc87a' opacity='.55'/%3E%3Ccircle cx='120' cy='178' r='0.75' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='166' cy='228' r='0.35' fill='%23ffe4b5' opacity='.45'/%3E%3Ccircle cx='212' cy='198' r='0.55' fill='%23fff'    opacity='.35'/%3E%3Ccircle cx='258' cy='252' r='0.80' fill='%23ffd280' opacity='.55'/%3E%3Ccircle cx='304' cy='182' r='0.40' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='350' cy='238' r='0.65' fill='%23ffc87a' opacity='.40'/%3E%3Ccircle cx='396' cy='205' r='0.35' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='442' cy='262' r='0.70' fill='%23ffe4b5' opacity='.50'/%3E%3Ccircle cx='488' cy='188' r='0.45' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='534' cy='248' r='0.55' fill='%23ffd280' opacity='.40'/%3E%3Ccircle cx='580' cy='202' r='0.80' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='626' cy='268' r='0.40' fill='%23ffc87a' opacity='.55'/%3E%3Ccircle cx='672' cy='222' r='0.60' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='18'  cy='310' r='0.70' fill='%23ffe4b5' opacity='.50'/%3E%3Ccircle cx='64'  cy='358' r='0.45' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='110' cy='322' r='0.55' fill='%23ffd280' opacity='.40'/%3E%3Ccircle cx='156' cy='378' r='0.85' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='202' cy='338' r='0.35' fill='%23ffc87a' opacity='.45'/%3E%3Ccircle cx='248' cy='392' r='0.65' fill='%23fff'    opacity='.40'/%3E%3Ccircle cx='294' cy='328' r='0.50' fill='%23ffe4b5' opacity='.55'/%3E%3Ccircle cx='340' cy='398' r='0.75' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='386' cy='352' r='0.40' fill='%23ffd280' opacity='.60'/%3E%3Ccircle cx='432' cy='412' r='0.55' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='478' cy='368' r='0.80' fill='%23ffc87a' opacity='.50'/%3E%3Ccircle cx='524' cy='425' r='0.45' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='570' cy='382' r='0.65' fill='%23ffe4b5' opacity='.45'/%3E%3Ccircle cx='616' cy='438' r='0.35' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='662' cy='395' r='0.70' fill='%23ffd280' opacity='.55'/%3E%3Ccircle cx='38'  cy='462' r='0.50' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='84'  cy='515' r='0.75' fill='%23ffc87a' opacity='.50'/%3E%3Ccircle cx='130' cy='475' r='0.40' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='176' cy='528' r='0.60' fill='%23ffe4b5' opacity='.40'/%3E%3Ccircle cx='222' cy='488' r='0.85' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='268' cy='552' r='0.45' fill='%23ffd280' opacity='.55'/%3E%3Ccircle cx='314' cy='512' r='0.65' fill='%23fff'    opacity='.40'/%3E%3Ccircle cx='360' cy='568' r='0.35' fill='%23ffc87a' opacity='.50'/%3E%3Ccircle cx='406' cy='532' r='0.75' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='452' cy='585' r='0.50' fill='%23ffe4b5' opacity='.45'/%3E%3Ccircle cx='498' cy='548' r='0.60' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='544' cy='598' r='0.80' fill='%23ffd280' opacity='.55'/%3E%3Ccircle cx='590' cy='562' r='0.40' fill='%23fff'    opacity='.45'/%3E%3Ccircle cx='636' cy='612' r='0.55' fill='%23ffc87a' opacity='.50'/%3E%3Ccircle cx='682' cy='578' r='0.70' fill='%23fff'    opacity='.55'/%3E%3Ccircle cx='695' cy='490' r='1.00' fill='%23ffe4b5' opacity='.65'/%3E%3Ccircle cx='2'   cy='690' r='0.65' fill='%23fff'    opacity='.50'/%3E%3Ccircle cx='695' cy='8'   r='0.90' fill='%23ffd280' opacity='.60'/%3E%3Ccircle cx='4'   cy='4'   r='0.75' fill='%23fff'    opacity='.50'/%3E%3C/svg%3E")
+      repeat,
+      radial-gradient(ellipse 160% 130% at 15% 75%, #080d1a 0%, #060a14 45%, #040810 100%);
   }
+
+  /* Grain texture — mimics the dusty nebula look */
   .bg-scene::after {
     content: ''; position: absolute; inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
-    background-size: 180px 180px; opacity: 0.55; mix-blend-mode: overlay; pointer-events: none; z-index: 10;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.80' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+    opacity: 0.50; mix-blend-mode: soft-light; pointer-events: none; z-index: 10;
   }
+
+  /* Vignette — dark corners, galaxy band punches through center */
   .bg-scene::before {
     content: ''; position: absolute; inset: 0;
-    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.65) 100%);
-    z-index: 5; animation: vignetteBreath 8s ease-in-out infinite alternate;
+    background:
+      radial-gradient(ellipse 85% 50% at 50% 50%, transparent 0%, rgba(3,5,14,0.12) 55%, rgba(3,5,14,0.68) 100%),
+      linear-gradient(to bottom, rgba(3,5,14,0.50) 0%, transparent 20%, transparent 80%, rgba(3,5,14,0.60) 100%),
+      linear-gradient(to right,  rgba(3,5,14,0.30) 0%, transparent 15%, transparent 85%, rgba(3,5,14,0.40) 100%);
+    z-index: 5;
+    animation: nebulaVignette 18s ease-in-out infinite alternate;
   }
-  @keyframes vignetteBreath { 0% { opacity: 0.7; } 100% { opacity: 1; } }
-  .blob { position: absolute; border-radius: 50%; filter: blur(80px); will-change: transform, border-radius, opacity; }
+  @keyframes nebulaVignette { 0% { opacity: 0.80; } 100% { opacity: 1.00; } }
+
+  /* ── Galaxy band blobs — thin elongated ellipses on a ~-28° diagonal ── */
+  .blob {
+    position: absolute;
+    will-change: transform;
+    transform: translateZ(0);
+    filter: blur(70px);
+  }
+
+  /* Blob 1 — rose/pink nebula cluster, bottom-left tail */
   .blob-1 {
-    width: 680px; height: 560px;
-    background: radial-gradient(circle at 38% 42%, #9b1a1a, #5a0c0c 55%, transparent);
-    top: -200px; left: -220px; opacity: 0.7;
-    animation: blob1move 22s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob1morph 14s ease-in-out infinite alternate;
+    width: 480px; height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%,
+      rgba(255,140,180,0.70),
+      rgba(200,60,120,0.45) 45%,
+      transparent 75%);
+    top: 55%; left: -2%;
+    transform: translateZ(0) rotate(-28deg);
+    opacity: 0.85;
+    animation: b1move 42s cubic-bezier(0.45,0.05,0.55,0.95) infinite alternate;
   }
-  @keyframes blob1move {
-    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
-    25%  { transform: translate(60px,40px) scale(1.08) rotate(8deg); }
-    50%  { transform: translate(30px,-30px) scale(0.95) rotate(-4deg); }
-    75%  { transform: translate(80px,20px) scale(1.05) rotate(12deg); }
-    100% { transform: translate(20px,50px) scale(1.02) rotate(-6deg); }
+  @keyframes b1move {
+    0%   { transform: translateZ(0) rotate(-28deg) translate(0px,0px)    scale(1);    }
+    50%  { transform: translateZ(0) rotate(-28deg) translate(12px,-8px)  scale(1.04); }
+    100% { transform: translateZ(0) rotate(-28deg) translate(-8px,12px)  scale(0.97); }
   }
-  @keyframes blob1morph {
-    0%   { border-radius: 50% 50% 50% 50%; }
-    33%  { border-radius: 60% 40% 55% 45%; }
-    66%  { border-radius: 45% 55% 40% 60%; }
-    100% { border-radius: 55% 45% 60% 40%; }
-  }
+
+  /* Blob 2 — warm amber, lower band body */
   .blob-2 {
-    width: 500px; height: 440px;
-    background: radial-gradient(circle at 62% 58%, #7a1212, #3d0808 55%, transparent);
-    bottom: -120px; right: -140px; opacity: 0.65;
-    animation: blob2move 28s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob2morph 18s ease-in-out infinite alternate;
-    animation-delay: -8s, -4s;
+    width: 720px; height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%,
+      rgba(255,185,60,0.65),
+      rgba(210,120,20,0.42) 42%,
+      transparent 72%);
+    top: 44%; left: 14%;
+    transform: translateZ(0) rotate(-28deg);
+    opacity: 0.90;
+    animation: b2move 50s cubic-bezier(0.45,0.05,0.55,0.95) infinite alternate;
+    animation-delay: -14s;
   }
-  @keyframes blob2move {
-    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
-    20%  { transform: translate(-50px,-40px) scale(1.1) rotate(-10deg); }
-    40%  { transform: translate(-20px,-70px) scale(0.92) rotate(5deg); }
-    60%  { transform: translate(-80px,-30px) scale(1.06) rotate(-15deg); }
-    80%  { transform: translate(-30px,-60px) scale(0.98) rotate(8deg); }
-    100% { transform: translate(-60px,-20px) scale(1.04) rotate(-5deg); }
+  @keyframes b2move {
+    0%   { transform: translateZ(0) rotate(-28deg) translate(0px,0px)   scale(1);    }
+    40%  { transform: translateZ(0) rotate(-28deg) translate(-10px,6px) scale(1.05); }
+    100% { transform: translateZ(0) rotate(-28deg) translate(8px,-10px) scale(0.96); }
   }
-  @keyframes blob2morph {
-    0%   { border-radius: 50% 50% 50% 50%; }
-    33%  { border-radius: 40% 60% 45% 55%; }
-    66%  { border-radius: 58% 42% 62% 38%; }
-    100% { border-radius: 44% 56% 38% 62%; }
-  }
+
+  /* Blob 3 — bright golden-orange core — the galactic centre */
   .blob-3 {
-    width: 360px; height: 320px;
-    background: radial-gradient(circle at 50% 50%, #c0251a, #6b0f0f 50%, transparent);
-    top: 35%; left: 55%; opacity: 0.35;
-    animation: blob3move 34s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob3morph 20s ease-in-out infinite alternate;
-    animation-delay: -14s, -9s;
+    width: 600px; height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%,
+      rgba(255,210,80,0.90),
+      rgba(255,150,30,0.70) 32%,
+      rgba(200,80,10,0.40) 58%,
+      transparent 78%);
+    top: 28%; left: 38%;
+    transform: translateZ(0) rotate(-28deg);
+    opacity: 1.0;
+    filter: blur(55px);
+    animation: b3move 38s cubic-bezier(0.45,0.05,0.55,0.95) infinite alternate;
+    animation-delay: -22s;
   }
-  @keyframes blob3move {
-    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
-    16%  { transform: translate(-80px,60px) scale(1.15) rotate(20deg); }
-    33%  { transform: translate(50px,-90px) scale(0.88) rotate(-12deg); }
-    50%  { transform: translate(-100px,-40px) scale(1.2) rotate(30deg); }
-    66%  { transform: translate(70px,80px) scale(0.9) rotate(-25deg); }
-    83%  { transform: translate(-60px,100px) scale(1.1) rotate(15deg); }
-    100% { transform: translate(90px,-60px) scale(0.95) rotate(-18deg); }
+  @keyframes b3move {
+    0%   { transform: translateZ(0) rotate(-28deg) translate(0px,0px)   scale(1);    }
+    33%  { transform: translateZ(0) rotate(-28deg) translate(10px,-6px) scale(1.06); }
+    66%  { transform: translateZ(0) rotate(-28deg) translate(-6px,8px)  scale(0.95); }
+    100% { transform: translateZ(0) rotate(-28deg) translate(8px,-4px)  scale(1.03); }
   }
-  @keyframes blob3morph {
-    0%   { border-radius: 50% 50% 50% 50%; }
-    25%  { border-radius: 65% 35% 50% 50%; }
-    50%  { border-radius: 40% 60% 65% 35%; }
-    75%  { border-radius: 55% 45% 35% 65%; }
-    100% { border-radius: 48% 52% 58% 42%; }
-  }
+
+  /* Blob 4 — amber upper band, right portion */
   .blob-4 {
-    width: 260px; height: 220px;
-    background: radial-gradient(circle at 50% 50%, #e03020, #8b1a10 50%, transparent);
-    top: -60px; right: 10%; opacity: 0.22;
-    animation: blob4move 19s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob4morph 11s ease-in-out infinite alternate;
-    animation-delay: -5s, -2s;
+    width: 660px; height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%,
+      rgba(255,170,40,0.72),
+      rgba(220,100,15,0.48) 40%,
+      transparent 72%);
+    top: 16%; left: 56%;
+    transform: translateZ(0) rotate(-28deg);
+    opacity: 0.88;
+    animation: b4move 46s cubic-bezier(0.45,0.05,0.55,0.95) infinite alternate;
+    animation-delay: -33s;
   }
-  @keyframes blob4move {
-    0%   { transform: translate(0px,0px) scale(1); }
-    33%  { transform: translate(-40px,60px) scale(1.18); }
-    66%  { transform: translate(30px,90px) scale(0.85); }
-    100% { transform: translate(-20px,40px) scale(1.05); }
+  @keyframes b4move {
+    0%   { transform: translateZ(0) rotate(-28deg) translate(0px,0px)    scale(1);    }
+    50%  { transform: translateZ(0) rotate(-28deg) translate(-12px,-8px) scale(1.05); }
+    100% { transform: translateZ(0) rotate(-28deg) translate(10px,10px)  scale(0.97); }
   }
-  @keyframes blob4morph {
-    0%   { border-radius: 50% 50% 50% 50%; }
-    50%  { border-radius: 70% 30% 55% 45%; }
-    100% { border-radius: 42% 58% 38% 62%; }
+
+  /* ── Shooting star 1 — upper band area ── */
+  .shooting-star {
+    position: absolute;
+    pointer-events: none;
+    z-index: 2;
   }
-  .blob-5 {
-    width: 300px; height: 260px;
-    background: radial-gradient(circle at 50% 50%, #6b0e0e, #300505 55%, transparent);
-    bottom: 5%; left: 20%; opacity: 0.3;
-    animation: blob5move 25s cubic-bezier(0.37,0,0.63,1) infinite alternate, blob5morph 16s ease-in-out infinite alternate;
-    animation-delay: -18s, -7s;
+  .shooting-star::after {
+    content: '';
+    position: absolute;
+    width: 180px; height: 1.5px;
+    background: linear-gradient(to right, transparent, rgba(255,220,120,0.90) 40%, rgba(255,255,220,1) 70%, transparent);
+    border-radius: 2px;
+    transform-origin: right center;
   }
-  @keyframes blob5move {
-    0%   { transform: translate(0px,0px) scale(1) rotate(0deg); }
-    40%  { transform: translate(70px,-50px) scale(1.12) rotate(22deg); }
-    70%  { transform: translate(-40px,-80px) scale(0.9) rotate(-14deg); }
-    100% { transform: translate(50px,-30px) scale(1.06) rotate(10deg); }
+  .ss1 { top: 22%; left: 18%; }
+  .ss1::after {
+    transform: rotate(-28deg);
+    animation: shoot1 9s ease-in-out 2s infinite;
   }
-  @keyframes blob5morph {
-    0%   { border-radius: 50% 50% 50% 50%; }
-    33%  { border-radius: 38% 62% 52% 48%; }
-    66%  { border-radius: 56% 44% 40% 60%; }
-    100% { border-radius: 48% 52% 62% 38%; }
+  .ss2 { top: 64%; left: 12%; }
+  .ss2::after {
+    width: 140px;
+    transform: rotate(-28deg);
+    animation: shoot1 12s ease-in-out 6s infinite;
   }
-    33%  { transform: translate(20px, -18px) scale(1.03); }
-    66%  { transform: translate(-14px, 12px) scale(0.97); }
-    100% { transform: translate(10px, -6px) scale(1.01); }
+  @keyframes shoot1 {
+    0%,70%  { opacity: 0; transform: rotate(-28deg) translateX(0);     }
+    72%     { opacity: 1; transform: rotate(-28deg) translateX(0);     }
+    80%     { opacity: 0.9; transform: rotate(-28deg) translateX(60px);}
+    84%     { opacity: 0; transform: rotate(-28deg) translateX(90px);  }
+    100%    { opacity: 0; transform: rotate(-28deg) translateX(90px);  }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blob, .bg-scene::before,
+    .shooting-star::after { animation: none !important; }
   }
 
   .page { position: relative; z-index: 1; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
@@ -392,7 +431,16 @@
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
   <div class="blob blob-4"></div>
-  <div class="blob blob-5"></div>
+  <div class="shooting-star ss1"></div>
+  <div class="shooting-star ss2"></div>
+</div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="blob blob-4"></div>
+</div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="blob blob-4"></div>
 </div>
 
 
