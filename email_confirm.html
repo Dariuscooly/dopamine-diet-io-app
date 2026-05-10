@@ -28,13 +28,19 @@
 
   /* Mobile */
   @media only screen and (max-width: 600px) {
-    .email-container { width: 100% !important; }
-    .hero-pad   { padding: 40px 24px 32px !important; }
-    .body-pad   { padding: 32px 24px !important; }
+    .email-container {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 0 !important;
+    }
+    .hero-pad   { padding: 36px 20px 28px !important; }
+    .body-pad   { padding: 28px 20px !important; }
+    .footer-pad { padding: 20px !important; }
     .pills-wrap { display: block !important; }
-    .pill-cell  { display: block !important; padding: 4px 0 !important; }
+    .pill-cell  { display: block !important; padding: 3px 0 !important; }
     .pill       { display: inline-block !important; }
-    .cta-btn    { max-width: 280px !important; width: auto !important; display: inline-block !important; }
+    .cta-btn    { max-width: 100% !important; width: 100% !important; display: block !important; box-sizing: border-box !important; }
+    h1          { font-size: 26px !important; }
   }
 </style>
 </head>
@@ -43,7 +49,7 @@
 <!-- Outer wrapper -->
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"
   style="background-color:#08080f;" class="email-body-bg">
-<tr><td align="center" style="padding:0 16px;">
+<tr><td align="center" style="padding:24px 0 0;">
 
   <!-- Email card -->
   <table role="presentation" cellspacing="0" cellpadding="0" border="0"
@@ -127,11 +133,11 @@
     <!-- ══ BODY ══ -->
     <tr>
       <td class="body-pad body-section-bg"
-        style="padding:40px;background-color:#ffffff;">
+        style="padding:40px;background-color:#0f0f1e;">
 
         <!-- Body text -->
         <p class="body-text" style="margin:0 0 28px;font-family:Arial,Helvetica,sans-serif;
-                  font-size:16px;color:#2a2d3e;line-height:1.7;">
+                  font-size:16px;color:#c8cce8;line-height:1.7;">
           You&rsquo;re almost in. Confirm your email to activate your account
           and start logging the hours that compound into results.
         </p>
@@ -202,9 +208,9 @@
         <tr>
           <td class="disclaimer-bg disclaimer-text"
             style="padding:16px 20px;border-radius:10px;
-                   background-color:#f7f7fa;
+                   background-color:#141728;
                    font-family:Arial,Helvetica,sans-serif;font-size:12px;
-                   color:#7a7d95;line-height:1.6;">
+                   color:#8a8db5;line-height:1.6;">
             This link expires in&nbsp;<strong>24&nbsp;hours</strong>. If you didn&rsquo;t create
             a Cease.io account, you can safely ignore this email.
           </td>
@@ -216,8 +222,8 @@
 
     <!-- ══ FOOTER ══ -->
     <tr>
-      <td align="center" class="footer-bg"
-        style="padding:24px 40px;background-color:#0d0d1a;
+      <td align="center" class="footer-bg footer-pad"
+        style="padding:24px 40px;background-color:#0d0d1a;" class="footer-pad" style="padding:24px 40px;background-color:#0d0d1a;
                border-top:1px solid rgba(255,255,255,0.06);">
         <p class="footer-text"
           style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;

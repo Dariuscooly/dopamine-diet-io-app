@@ -25,10 +25,19 @@
   }
 
   @media only screen and (max-width: 600px) {
-    .email-container { width: 100% !important; }
-    .hero-pad  { padding: 40px 24px 32px !important; }
-    .body-pad  { padding: 32px 24px !important; }
-    .cta-btn   { max-width: 280px !important; width: auto !important; display: inline-block !important; }
+    .email-container {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 0 !important;  /* edge-to-edge on phone */
+    }
+    .hero-pad  { padding: 36px 20px 28px !important; }
+    .body-pad  { padding: 28px 20px !important; }
+    .footer-pad { padding: 20px !important; }
+    .cta-btn   { max-width: 100% !important; width: 100% !important; display: block !important; box-sizing: border-box !important; }
+    .pill-wrap { display: block !important; }
+    .pill-cell { display: block !important; padding: 3px 0 !important; }
+    .pill      { display: inline-block !important; }
+    h1         { font-size: 26px !important; }
   }
 </style>
 </head>
@@ -36,7 +45,7 @@
 
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"
   style="background-color:#08080f;" class="email-body-bg">
-<tr><td align="center" style="padding:0 16px;">
+<tr><td align="center" style="padding:24px 0 0;">
 
   <table role="presentation" cellspacing="0" cellpadding="0" border="0"
     width="100%" class="email-container"
@@ -119,11 +128,11 @@
     <!-- ══ BODY ══ -->
     <tr>
       <td class="body-pad body-section-bg"
-        style="padding:40px;background-color:#ffffff;">
+        style="padding:40px;background-color:#0f0f1e;">
 
         <!-- Body text -->
         <p class="body-text" style="margin:0 0 28px;font-family:Arial,Helvetica,sans-serif;
-                  font-size:16px;color:#2a2d3e;line-height:1.7;">
+                  font-size:16px;color:#c8cce8;line-height:1.7;">
           We received a request to reset the password for your Cease.io account.
           Click the button below to choose a new password and get back to tracking.
         </p>
@@ -161,10 +170,10 @@
         <tr>
           <td class="warning-bg warning-text"
             style="padding:14px 18px;border-radius:10px;
-                   background-color:#fff8f0;
+                   background-color:#1f1510;
                    border:1px solid rgba(255,140,30,0.25);
                    font-family:Arial,Helvetica,sans-serif;font-size:12px;
-                   color:#8a6030;line-height:1.6;">
+                   color:#c8a060;line-height:1.6;">
             &#9888;&nbsp;&nbsp;This link expires in&nbsp;<strong>1&nbsp;hour</strong>.
             For security, only use links sent within the last hour.
           </td>
@@ -176,9 +185,9 @@
         <tr>
           <td class="disclaimer-bg disclaimer-text"
             style="padding:16px 20px;border-radius:10px;
-                   background-color:#f7f7fa;
+                   background-color:#141728;
                    font-family:Arial,Helvetica,sans-serif;font-size:12px;
-                   color:#7a7d95;line-height:1.6;">
+                   color:#8a8db5;line-height:1.6;">
             If you didn&rsquo;t request a password reset, you can safely ignore this email.
             Your password will remain unchanged.
           </td>
@@ -190,8 +199,8 @@
 
     <!-- ══ FOOTER ══ -->
     <tr>
-      <td align="center" class="footer-bg"
-        style="padding:24px 40px;background-color:#0d0d1a;
+      <td align="center" class="footer-bg footer-pad"
+        style="padding:24px 40px;background-color:#0d0d1a;" class="footer-pad" style="padding:24px 40px;background-color:#0d0d1a;
                border-top:1px solid rgba(255,255,255,0.06);">
         <p class="footer-text"
           style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;
