@@ -201,15 +201,6 @@
   .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
   .nav-link.active { color: var(--green-acc); background: rgba(46,204,113,0.08); }
   .topnav-right { display: flex; align-items: center; gap: 8px; }
-  .btn-today {
-    height: 32px; padding: 0 14px; border-radius: 8px;
-    border: 1px solid var(--border); background: transparent;
-    color: var(--muted); font-family: var(--font-body); font-size: 13px;
-    font-weight: 500; cursor: pointer; text-decoration: none;
-    display: flex; align-items: center; gap: 5px;
-    transition: color var(--transition), background var(--transition), border-color var(--transition);
-  }
-  .btn-today:hover { color: var(--text); background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.18); }
 
   .main { flex: 1; max-width: 900px; margin: 0 auto; width: 100%; padding: 36px 28px 100px; display: flex; flex-direction: column; gap: 20px; }
 
@@ -340,7 +331,7 @@
       </div>
     </div>
     <div class="topnav-right">
-      <a class="btn-today" href="today.html">&#8592; Today</a>
+      <a class="nav-link" href="today.html">← Today</a>
     </div>
   </nav>
 

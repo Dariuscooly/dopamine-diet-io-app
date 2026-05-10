@@ -498,8 +498,8 @@
     <span class="topnav-title" id="navTitle">Activity Setup</span>
     <div class="topnav-actions">
       <button class="btn-nav" onclick="signOut()" style="color:rgba(231,76,60,0.7);border-color:rgba(231,76,60,0.3);">Sign out</button>
-      <a href="today.html" class="nav-link" id="backTodayBtn" style="display:none;">← Today</a>
-      <button class="btn-nav primary" id="continueBtn" onclick="handleContinue()">
+      <a href="today.html" class="nav-link" id="backTodayBtn">← Today</a>
+      <button class="btn-nav primary" id="continueBtn" onclick="handleContinue()" style="display:none;">
         <span>Continue →</span>
       </button>
     </div>
@@ -647,14 +647,18 @@
     userId = session.user.id;
     await loadActivities();
 
-    // If returning user (has activities), switch to full nav mode
-    if (activities.length > 0) {
-      const backBtn  = $('backTodayBtn');
-      const contBtn  = $('continueBtn');
-      const fullNav  = $('fullNav');
-      const navTitle = $('navTitle');
-      if (backBtn)  backBtn.style.display = 'inline-flex';
-      if (contBtn)  contBtn.style.display = 'none';
+    // New user (no activities yet) → show Continue, hide back
+    // Returning user (has activities) → back btn already visible by default
+    const backBtn  = $('backTodayBtn');
+    const contBtn  = $('continueBtn');
+    const fullNav  = $('fullNav');
+    const navTitle = $('navTitle');
+    if (activities.length === 0) {
+      if (backBtn) backBtn.style.display = 'none';
+      if (contBtn) contBtn.style.display = 'inline-flex';
+    } else {
+      if (backBtn) backBtn.style.display = 'inline-flex';
+      if (contBtn) contBtn.style.display = 'none';
       if (fullNav)  { fullNav.style.display = 'flex'; }
       if (navTitle) navTitle.textContent = 'Manage Activities';
     }
