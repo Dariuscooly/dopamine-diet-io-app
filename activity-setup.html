@@ -825,7 +825,7 @@
 
   function handleContinue() {
     if (activities.length === 0) { showToast('Add at least one activity before continuing.', 'error'); return; }
-    window.location.href = 'today.html';
+    window.location.replace('today.html');
   }
 
   init();

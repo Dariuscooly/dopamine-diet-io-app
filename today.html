@@ -682,6 +682,8 @@ const BASE_URL = window.location.origin + '/cease-io-app';
     await Promise.all([loadActivities(), loadTodayEntry()]);
     renderActivityList();
     updateSummary();
+    // Re-run after async render so tab bar is visible on first-time load
+    ensureTabBar();
   }
 
   async function loadActivities() {
@@ -915,16 +917,24 @@ const BASE_URL = window.location.origin + '/cease-io-app';
   function ensureTabBar() {
     const bar = document.querySelector('.bottom-tab-bar');
     if (!bar) return;
-    if (window.innerWidth <= 767) {
-      bar.style.display = 'block';
+    // Use matchMedia for reliable mobile detection (not innerWidth which
+    // can be 0 or wrong during first-load before layout is complete)
+    const isMobile = window.matchMedia('(max-width: 767px)').matches;
+    if (isMobile) {
+      bar.style.setProperty('display', 'block', 'important');
       document.body.style.paddingBottom = '72px';
     } else {
       bar.style.removeProperty('display');
       document.body.style.removeProperty('padding-bottom');
     }
   }
-  ensureTabBar();
-  window.addEventListener('resize', ensureTabBar);
+
+  // DOMContentLoaded guarantees the bottom-tab-bar div is parsed before
+  // ensureTabBar runs (the div sits AFTER this script tag in the HTML)
+  document.addEventListener('DOMContentLoaded', () => {
+    ensureTabBar();
+    window.matchMedia('(max-width: 767px)').addEventListener('change', ensureTabBar);
+  });
 
   init();
 </script>
