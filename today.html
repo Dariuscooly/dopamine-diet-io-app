@@ -455,7 +455,7 @@
 
   /* ══ BOTTOM TAB BAR (mobile only) ══ */
   .bottom-tab-bar {
-    display: none;
+    display: block;
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
     background: rgba(18,17,17,0.94);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -481,9 +481,12 @@
   .tab-item.active svg { filter: drop-shadow(0 0 5px rgba(46,204,113,0.55)); }
   .tab-item.tab-danger { color: rgba(231,76,60,0.55); }
   .tab-item.tab-danger:active { color: #e74c3c; }
-  @media (max-width: 767px) {
-    .bottom-tab-bar { display: block !important; }
-    body { padding-bottom: 72px; }
+  /* Bottom tab bar: visible by default (mobile-first).
+     Hide on desktop where the top nav handles navigation. */
+  body { padding-bottom: 72px; }
+  @media (min-width: 768px) {
+    .bottom-tab-bar { display: none !important; }
+    body { padding-bottom: 0; }
   }
 
 </style>
@@ -682,8 +685,6 @@ const BASE_URL = window.location.origin + '/cease-io-app';
     await Promise.all([loadActivities(), loadTodayEntry()]);
     renderActivityList();
     updateSummary();
-    // Re-run after async render so tab bar is visible on first-time load
-    ensureTabBar();
   }
 
   async function loadActivities() {
@@ -914,28 +915,6 @@ const BASE_URL = window.location.origin + '/cease-io-app';
   /* ── Bottom tab bar: JS safety net ──
      Ensures tab bar shows on mobile even if CSS media query
      is delayed or overridden on first load from activity-setup. */
-  function ensureTabBar() {
-    const bar = document.querySelector('.bottom-tab-bar');
-    if (!bar) return;
-    // Use matchMedia for reliable mobile detection (not innerWidth which
-    // can be 0 or wrong during first-load before layout is complete)
-    const isMobile = window.matchMedia('(max-width: 767px)').matches;
-    if (isMobile) {
-      bar.style.setProperty('display', 'block', 'important');
-      document.body.style.paddingBottom = '72px';
-    } else {
-      bar.style.removeProperty('display');
-      document.body.style.removeProperty('padding-bottom');
-    }
-  }
-
-  // DOMContentLoaded guarantees the bottom-tab-bar div is parsed before
-  // ensureTabBar runs (the div sits AFTER this script tag in the HTML)
-  document.addEventListener('DOMContentLoaded', () => {
-    ensureTabBar();
-    window.matchMedia('(max-width: 767px)').addEventListener('change', ensureTabBar);
-  });
-
   init();
 </script>
 <div class="bottom-tab-bar"><div class="bottom-tab-inner">
