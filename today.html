@@ -42,7 +42,8 @@
     --cat-other:     #94a3b8;
   }
 
-  html, body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); overflow-x: hidden; }
+  html { overflow-x: hidden; }
+  body { min-height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--text); }
 
   /* ══════════════════════════════════════
      NEBULA BACKGROUND  (perf-safe, CSS-only)
@@ -481,7 +482,7 @@
   .tab-item.tab-danger { color: rgba(231,76,60,0.55); }
   .tab-item.tab-danger:active { color: #e74c3c; }
   @media (max-width: 767px) {
-    .bottom-tab-bar { display: block; }
+    .bottom-tab-bar { display: block !important; }
     body { padding-bottom: 72px; }
   }
 
@@ -906,6 +907,24 @@ const BASE_URL = window.location.origin + '/cease-io-app';
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
+
+
+  /* ── Bottom tab bar: JS safety net ──
+     Ensures tab bar shows on mobile even if CSS media query
+     is delayed or overridden on first load from activity-setup. */
+  function ensureTabBar() {
+    const bar = document.querySelector('.bottom-tab-bar');
+    if (!bar) return;
+    if (window.innerWidth <= 767) {
+      bar.style.display = 'block';
+      document.body.style.paddingBottom = '72px';
+    } else {
+      bar.style.removeProperty('display');
+      document.body.style.removeProperty('padding-bottom');
+    }
+  }
+  ensureTabBar();
+  window.addEventListener('resize', ensureTabBar);
 
   init();
 </script>
