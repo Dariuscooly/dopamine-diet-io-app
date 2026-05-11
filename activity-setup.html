@@ -294,9 +294,7 @@
   }
   .cat-dot-prev { width: 8px; height: 8px; border-radius: 50%; transition: background 0.2s; }
 
-  .goal-wrap { position: relative; }
-  .goal-wrap .field-input { padding-right: 42px; }
-  .goal-unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+  /* goal-wrap replaced by select — see #actGoal using .field-select */
 
   .status-row {
     display: flex; align-items: center; justify-content: space-between;
@@ -542,10 +540,58 @@
           </div>
           <div>
             <div class="field-label">Weekly Goal</div>
-            <div class="goal-wrap">
-              <input class="field-input" type="number" id="actGoal" placeholder="8" min="0.5" max="168" step="0.5" />
-              <span class="goal-unit">hrs / wk</span>
-            </div>
+            <select class="field-select" id="actGoal">
+              <option value="0.5">0.5 hrs / wk</option>
+              <option value="1">1 hrs / wk</option>
+              <option value="1.5">1.5 hrs / wk</option>
+              <option value="2">2 hrs / wk</option>
+              <option value="2.5">2.5 hrs / wk</option>
+              <option value="3">3 hrs / wk</option>
+              <option value="3.5">3.5 hrs / wk</option>
+              <option value="4">4 hrs / wk</option>
+              <option value="4.5">4.5 hrs / wk</option>
+              <option value="5">5 hrs / wk</option>
+              <option value="5.5">5.5 hrs / wk</option>
+              <option value="6">6 hrs / wk</option>
+              <option value="6.5">6.5 hrs / wk</option>
+              <option value="7">7 hrs / wk</option>
+              <option value="7.5">7.5 hrs / wk</option>
+              <option value="8" selected>8 hrs / wk</option>
+              <option value="8.5">8.5 hrs / wk</option>
+              <option value="9">9 hrs / wk</option>
+              <option value="9.5">9.5 hrs / wk</option>
+              <option value="10">10 hrs / wk</option>
+              <option value="11">11 hrs / wk</option>
+              <option value="12">12 hrs / wk</option>
+              <option value="13">13 hrs / wk</option>
+              <option value="14">14 hrs / wk</option>
+              <option value="15">15 hrs / wk</option>
+              <option value="16">16 hrs / wk</option>
+              <option value="17">17 hrs / wk</option>
+              <option value="18">18 hrs / wk</option>
+              <option value="19">19 hrs / wk</option>
+              <option value="20">20 hrs / wk</option>
+              <option value="21">21 hrs / wk</option>
+              <option value="22">22 hrs / wk</option>
+              <option value="23">23 hrs / wk</option>
+              <option value="24">24 hrs / wk</option>
+              <option value="25">25 hrs / wk</option>
+              <option value="26">26 hrs / wk</option>
+              <option value="27">27 hrs / wk</option>
+              <option value="28">28 hrs / wk</option>
+              <option value="29">29 hrs / wk</option>
+              <option value="30">30 hrs / wk</option>
+              <option value="31">31 hrs / wk</option>
+              <option value="32">32 hrs / wk</option>
+              <option value="33">33 hrs / wk</option>
+              <option value="34">34 hrs / wk</option>
+              <option value="35">35 hrs / wk</option>
+              <option value="36">36 hrs / wk</option>
+              <option value="37">37 hrs / wk</option>
+              <option value="38">38 hrs / wk</option>
+              <option value="39">39 hrs / wk</option>
+              <option value="40">40 hrs / wk</option>
+            </select>
           </div>
         </div>
 
@@ -746,7 +792,11 @@
     editingId = id;
     $('actName').value     = act.name;
     $('actCategory').value = act.category;
-    $('actGoal').value     = act.weekly_goal_hrs;
+    // Set select to closest available option
+    const goalSel = $('actGoal');
+    const targetGoal = String(act.weekly_goal_hrs);
+    const exactMatch = Array.from(goalSel.options).some(o => o.value === targetGoal);
+    goalSel.value = exactMatch ? targetGoal : '8';
     $('actActive').checked = act.active !== false;
     onCatChange(); onStatusChange();
     $('editBanner').classList.add('show');
