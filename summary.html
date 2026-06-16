@@ -288,6 +288,11 @@
   }
   .goal-input:focus { border-color: var(--green-acc); box-shadow: 0 0 0 3px rgba(46,204,113,0.12); }
   .goal-unit { font-size: 12px; color: var(--muted); }
+  .goal-row-ro { justify-content: space-between; }
+  .goal-ro-text { font-size: 13px; color: var(--label); }
+  .goal-ro-val { font-family: var(--font-head); font-weight: 700; font-size: 15px; color: var(--green-acc); }
+  .goal-edit-link { font-size: 12px; color: var(--green-acc); text-decoration: none; padding: 5px 11px; border: 1px solid rgba(46,204,113,0.35); border-radius: 8px; background: rgba(46,204,113,0.08); transition: background var(--transition); white-space: nowrap; }
+  .goal-edit-link:hover { background: rgba(46,204,113,0.16); }
   .gauge-track { width: 100%; height: 10px; background: rgba(255,255,255,0.07); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
   .gauge-fill { height: 100%; background: linear-gradient(90deg, #27ae60, var(--green-acc)); border-radius: 10px; width: 0; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); box-shadow: 0 0 10px rgba(46,204,113,0.4); }
   .gauge-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 18px; }
@@ -563,8 +568,19 @@
     if (!session) { window.location.href = 'login.html'; return; }
     userId = session.user.id;
 
-    await Promise.all([loadActivities(), loadEntries()]);
+    await Promise.all([loadActivities(), loadEntries(), loadGoal()]);
     finishBoot();
+  }
+
+  async function loadGoal() {
+    // weekly productive goal lives in user_settings (edited on the Settings page)
+    const { data, error } = await _supabase
+      .from('user_settings').select('weekly_goal_hrs')
+      .eq('user_id', userId).maybeSingle();
+    if (!error && data && parseFloat(data.weekly_goal_hrs) > 0) {
+      weeklyGoal = parseFloat(data.weekly_goal_hrs);
+      try { localStorage.setItem('cease_goal', String(weeklyGoal)); } catch (e) {}
+    }
   }
 
   function finishBoot() {
@@ -912,10 +928,9 @@
       <div class="panel">
         <div class="panel-head"><div class="panel-title">Residual time</div></div>
         <div class="panel-sub">Outstanding hours against your weekly productivity goal.</div>
-        <div class="goal-row">
-          <label for="goalInput">Weekly goal</label>
-          <input class="goal-input" id="goalInput" type="number" min="1" max="168" step="1" value="${weeklyGoal}" onchange="onGoalChange(this.value)" />
-          <span class="goal-unit">productive h / week</span>
+        <div class="goal-row goal-row-ro">
+          <div class="goal-ro-text"><span class="goal-ro-val">${hrs(weeklyGoal)}</span> productive h / week</div>
+          <a class="goal-edit-link" href="settings.html">Change in Settings</a>
         </div>
         <div class="gauge-track"><div class="gauge-fill" data-w="${fillPct}"></div></div>
         <div class="gauge-labels">
@@ -999,14 +1014,6 @@
   }
 
   /* ════════════ Interactions ════════════ */
-  function onGoalChange(val) {
-    const g = parseFloat(val);
-    if (!g || g <= 0) return;
-    weeklyGoal = g;
-    try { localStorage.setItem('cease_goal', String(g)); } catch (e) {}
-    render();
-  }
-
   function exportSummaryCSV() {
     if (!lastComputed) return;
     const c = lastComputed;

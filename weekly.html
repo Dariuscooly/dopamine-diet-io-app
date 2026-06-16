@@ -363,6 +363,11 @@
   }
   .goal-input:focus { border-color: var(--green-acc); box-shadow: 0 0 0 3px rgba(46,204,113,0.12); }
   .goal-input-row .unit { font-size: 12px; color: var(--muted); }
+  .goal-display-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .goal-display-text { font-size: 13px; color: var(--label); }
+  .goal-display-val { font-family: var(--font-head); font-weight: 700; font-size: 15px; color: var(--green-acc); }
+  .goal-edit-link { font-size: 12px; color: var(--green-acc); text-decoration: none; padding: 6px 12px; border: 1px solid rgba(46,204,113,0.35); border-radius: 8px; background: rgba(46,204,113,0.08); transition: background var(--transition); white-space: nowrap; }
+  .goal-edit-link:hover { background: rgba(46,204,113,0.16); }
 
   /* ── Empty state ── */
   .empty-state { text-align: center; padding: 48px 20px; }
@@ -586,10 +591,9 @@
       <div class="panel">
         <div class="panel-title">Residual time</div>
         <div class="panel-sub">Productive hours logged versus your weekly target. The gap is time that went unaccounted.</div>
-        <div class="goal-input-row">
-          <label for="goalInput">Weekly productive goal</label>
-          <input class="goal-input" id="goalInput" type="number" min="1" max="168" step="1" value="90" oninput="onGoalChange()" />
-          <span class="unit">hrs / week</span>
+        <div class="goal-display-row">
+          <div class="goal-display-text"><span class="goal-display-val" id="goalValue">90</span> hrs / week</div>
+          <a class="goal-edit-link" href="settings.html">Change in Settings</a>
         </div>
         <div class="resid-grid">
           <div class="resid-card">
@@ -684,8 +688,19 @@
     if (!session) { window.location.href = 'login.html'; return; }
     userId = session.user.id;
 
-    await Promise.all([loadActivities(), loadEntries()]);
+    await Promise.all([loadActivities(), loadEntries(), loadGoal()]);
     finishBoot();
+  }
+
+  async function loadGoal() {
+    // weekly productive goal lives in user_settings (edited on the Settings page)
+    const { data, error } = await _supabase
+      .from('user_settings').select('weekly_goal_hrs')
+      .eq('user_id', userId).maybeSingle();
+    if (!error && data && parseFloat(data.weekly_goal_hrs) > 0) {
+      weeklyGoal = parseFloat(data.weekly_goal_hrs);
+      try { localStorage.setItem('cease_goal', String(weeklyGoal)); } catch (e) {}
+    }
   }
 
   function finishBoot() {
@@ -700,7 +715,6 @@
     earliestWeekStart = dates.length ? weekStartMonday(parseDate(dates[0])) : null;
 
     $('loadingState').style.display = 'none';
-    $('goalInput').value = weeklyGoal;
 
     if (activities.length === 0 && !isDemo) {
       $('emptyState').style.display = 'block';
@@ -988,6 +1002,7 @@
   }
 
   function renderResidual(W) {
+    const gv = $('goalValue'); if (gv) gv.textContent = hrs(weeklyGoal);
     const met = W.residual <= 0;
     const rw = $('residWeek');
     rw.className = 'resid-val' + (met ? ' met' : '');
@@ -1009,13 +1024,6 @@
   }
   function jumpToCurrent() {
     weekStart = new Date(currentWeekStart);
-    render();
-  }
-  function onGoalChange() {
-    const v = parseFloat($('goalInput').value);
-    if (!v || v <= 0) return;
-    weeklyGoal = v;
-    try { localStorage.setItem('cease_goal', String(v)); } catch (e) {}
     render();
   }
 
