@@ -267,9 +267,9 @@
   /* ── Donut ── */
   .donut-wrap { display: flex; align-items: center; gap: 20px; }
   .donut { width: 132px; height: 132px; border-radius: 50%; flex-shrink: 0; position: relative; }
-  .donut::after { content: ''; position: absolute; inset: 20px; border-radius: 50%; background: var(--panel-solid); }
+  .donut::after { content: ''; position: absolute; inset: 16px; border-radius: 50%; background: var(--panel-solid); }
   .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1; }
-  .donut-center .dc-val { font-family: var(--font-head); font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .donut-center .dc-val { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
   .donut-center .dc-lab { font-size: 9.5px; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.06em; }
   .donut-legend { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
   .dl-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -587,6 +587,8 @@
     actById = {}; activities.forEach(a => { actById[a.id] = a; });
     buildScopeToggle();
     render();
+    // re-fit the donut number once the heading font is ready (metrics change after load)
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDonut);
   }
 
   async function loadActivities() {
@@ -755,7 +757,24 @@
 
     wireChart();
     // trigger bar/segment transitions on next frame
-    requestAnimationFrame(() => requestAnimationFrame(animateBars));
+    requestAnimationFrame(() => requestAnimationFrame(() => { animateBars(); fitDonut(); }));
+  }
+
+  // Shrink the donut's center number if it would overflow the ring hole.
+  // Keeps short totals big and bold; scales long ones (e.g. 12,345.6) to fit.
+  function fitDonut() {
+    const v = document.querySelector('.dc-val');
+    if (!v) return;
+    const donut = v.closest('.donut');
+    if (!donut) return;
+    const ringInset = 16;               // matches .donut::after inset
+    const avail = donut.clientWidth - 2 * ringInset - 6; // hole width, minus ~3px each side
+    v.style.fontSize = '';              // reset to CSS base before measuring
+    const w = v.scrollWidth;
+    if (w > avail) {
+      const base = parseFloat(getComputedStyle(v).fontSize);
+      v.style.fontSize = Math.max(8, base * avail / w) + 'px';
+    }
   }
 
   function renderEmpty() {
@@ -899,6 +918,7 @@
       stops.push(`${CAT_HEX[r.category]} ${start.toFixed(2)}deg ${end.toFixed(2)}deg`);
     });
     const grad = stops.length ? `conic-gradient(${stops.join(',')})` : 'rgba(255,255,255,0.06)';
+    const valStr = hrs(total);
     const legend = rows.map(r =>
       `<div class="dl-row">
          <span class="dl-dot" style="background:${CAT_HEX[r.category]};"></span>
@@ -912,7 +932,7 @@
         <div class="donut-wrap">
           <div class="donut" style="background:${grad};">
             <div class="donut-center">
-              <div class="dc-val">${hrs(total)}</div>
+              <div class="dc-val">${valStr}</div>
               <div class="dc-lab">total hrs</div>
             </div>
           </div>
