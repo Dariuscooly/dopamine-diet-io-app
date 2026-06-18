@@ -468,6 +468,8 @@
 
   /* ── White text → dark (only where it sits on a now-light surface) ── */
   html[data-theme="light"] .tab-item { color: rgba(17,26,43,0.5); }
+  html[data-theme="light"] .tab-item.active { color: #11924a; font-weight: 700; }
+  html[data-theme="light"] .tab-item.active svg { filter: drop-shadow(0 0 3px rgba(17,146,74,0.30)); }
   html[data-theme="light"] .watermark { color: rgba(17,26,43,0.12); }
   html[data-theme="light"] .feature-item { color: rgba(17,26,43,0.64); }
   html[data-theme="light"] .cross,

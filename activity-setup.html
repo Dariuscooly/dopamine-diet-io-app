@@ -428,7 +428,7 @@
     .topnav { padding: 14px 18px; }
     .topnav-title { display: none; }
     .nav-links { display: none !important; }
-    .btn-nav[onclick*="signOut"] { display: none !important; }
+    #backTodayBtn { display: none !important; }
     .panel { padding: 22px 18px; }
     .field-row { grid-template-columns: 1fr; }
     .list-header { display: none; }
@@ -572,6 +572,8 @@
 
   /* ── White text → dark (only where it sits on a now-light surface) ── */
   html[data-theme="light"] .tab-item { color: rgba(17,26,43,0.5); }
+  html[data-theme="light"] .tab-item.active { color: #11924a; font-weight: 700; }
+  html[data-theme="light"] .tab-item.active svg { filter: drop-shadow(0 0 3px rgba(17,146,74,0.30)); }
   html[data-theme="light"] .watermark { color: rgba(17,26,43,0.12); }
   html[data-theme="light"] .feature-item { color: rgba(17,26,43,0.64); }
   html[data-theme="light"] .cross,
@@ -638,8 +640,8 @@
     </div>
     <span class="topnav-title" id="navTitle">Activity Setup</span>
     <div class="topnav-actions">
-      <button class="btn-nav" onclick="signOut()" style="color:rgba(231,76,60,0.7);border-color:rgba(231,76,60,0.3);">Sign out</button>
       <a href="today.html" class="nav-link" id="backTodayBtn">← Today</a>
+      <button class="btn-nav" onclick="signOut()" style="color:rgba(231,76,60,0.7);border-color:rgba(231,76,60,0.3);">Sign out</button>
       <button class="btn-nav primary" id="continueBtn" onclick="handleContinue()" style="display:none;">
         <span>Continue →</span>
       </button>
