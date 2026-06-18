@@ -326,6 +326,43 @@
     .bottom-tab-bar { display: none !important; }
     body { padding-bottom: 0; }
   }
+  /* ══ ERASE-DATA MODAL ══ */
+  .modal-overlay { position: fixed; inset: 0; z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(3,6,12,0.74); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); opacity: 0; transition: opacity 0.2s; }
+  .modal-overlay.show { display: flex; opacity: 1; }
+  .modal-card { width: 100%; max-width: 440px; background: #0b1120; border: 1px solid var(--border); border-radius: 20px; padding: 28px 26px; box-shadow: 0 24px 80px rgba(0,0,0,0.65); max-height: calc(100vh - 40px); overflow-y: auto; transform: translateY(10px) scale(0.99); transition: transform 0.28s cubic-bezier(0.22,1,0.36,1); }
+  .modal-overlay.show .modal-card { transform: translateY(0) scale(1); }
+  .modal-icon-danger { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: rgba(231,76,60,0.12); border: 1px solid rgba(231,76,60,0.32); color: var(--err); margin-bottom: 16px; }
+  .modal-title { font-family: var(--font-head); font-size: 1.32rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 8px; }
+  .modal-text { font-size: 13.5px; line-height: 1.55; color: var(--label); margin-bottom: 14px; }
+  .modal-text strong { color: var(--text); font-weight: 600; }
+  .erase-summary { font-size: 12.5px; color: #f3a199; background: rgba(231,76,60,0.08); border: 1px solid rgba(231,76,60,0.22); border-radius: 10px; padding: 10px 12px; margin-bottom: 18px; font-weight: 500; min-height: 18px; }
+  .verify-block { margin-bottom: 20px; }
+  .verify-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .pw-row { position: relative; }
+  .modal-input { width: 100%; height: 44px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 11px; color: var(--text); font-family: var(--font-body); font-size: 14px; padding: 0 44px 0 14px; outline: none; transition: border-color var(--transition), box-shadow var(--transition); }
+  .modal-input::placeholder { color: var(--muted); }
+  .modal-input:focus { border-color: var(--green-acc); box-shadow: 0 0 0 3px rgba(46,204,113,0.12); }
+  .modal-input.error { border-color: var(--err); box-shadow: 0 0 0 3px rgba(231,76,60,0.14); }
+  .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: var(--muted); cursor: pointer; border-radius: 8px; transition: color var(--transition); }
+  .pw-eye:hover { color: var(--text); }
+  .verify-or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .verify-or::before, .verify-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .btn-google { width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #ffffff; color: #1f1f1f; border: none; border-radius: 11px; font-family: var(--font-body); font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.2s, box-shadow 0.2s; }
+  .btn-google:hover { opacity: 0.93; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+  .btn-google svg { flex-shrink: 0; }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions .btn-secondary { flex: 1; height: 44px; font-size: 14px; }
+  .btn-erase { flex: 1; height: 44px; border-radius: 11px; border: 1px solid var(--err); background: var(--err); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 14px; cursor: pointer; position: relative; transition: background 0.2s, box-shadow 0.2s; }
+  .btn-erase:hover { background: #d63d2d; box-shadow: 0 4px 16px rgba(231,76,60,0.32); }
+  .btn-erase.loading { pointer-events: none; opacity: 0.85; }
+  .btn-erase .spinner { display: none; width: 16px; height: 16px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto; }
+  .btn-erase.loading span { display: none; }
+  .btn-erase.loading .spinner { display: block; }
+  #eraseBusy { text-align: center; padding: 18px 0 8px; }
+  .busy-spinner { width: 42px; height: 42px; border: 3px solid rgba(231,76,60,0.25); border-top-color: var(--err); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 18px; }
+  .busy-check { width: 50px; height: 50px; border-radius: 50%; background: rgba(46,204,113,0.14); border: 1px solid rgba(46,204,113,0.42); color: var(--green-acc); display: none; align-items: center; justify-content: center; margin: 0 auto 18px; }
+  .busy-title { font-family: var(--font-head); font-size: 1.12rem; font-weight: 700; margin-bottom: 6px; }
+  .busy-sub { font-size: 12.5px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -498,6 +535,15 @@
           <span style="font-size:12px;color:var(--green-acc);font-weight:500;">You own your data</span>
         </div>
       </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label" style="color:var(--err);">Erase All Data</div>
+          <div class="setting-desc">Permanently delete every activity and all logged time. This can't be undone.</div>
+        </div>
+        <div class="setting-control">
+          <button class="btn-danger" onclick="openEraseModal()">Erase All Data</button>
+        </div>
+      </div>
     </div>
 
     <!-- SIGN OUT -->
@@ -534,10 +580,59 @@
   <a class="tab-item active" href="settings.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></a>
 </div></div>
 
+<!-- Erase all data confirmation modal -->
+<div class="modal-overlay" id="eraseOverlay" role="dialog" aria-modal="true" aria-labelledby="eraseTitle">
+  <div class="modal-card">
+    <div id="eraseMain">
+      <div class="modal-icon-danger">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </div>
+      <div class="modal-title" id="eraseTitle">Erase all data?</div>
+      <div class="modal-text">
+        This permanently deletes <strong>every activity</strong>, <strong>all of your logged time entries</strong>, and resets your preferences. Your account stays, but everything starts from zero. <strong>This can't be undone.</strong>
+      </div>
+      <div class="erase-summary" id="eraseSummary">Checking what will be removed...</div>
+
+      <div class="verify-block">
+        <div class="verify-label" id="verifyLabel">Confirm it's you to continue</div>
+        <div id="erasePwPath">
+          <div class="pw-row">
+            <input class="modal-input" type="password" id="erasePassword" placeholder="Your password" autocomplete="current-password" />
+            <button class="pw-eye" id="erasePwEye" type="button" aria-label="Toggle password visibility">
+              <svg id="erasePwIcon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="verify-or" id="eraseOrDivider"><span>or</span></div>
+        <div id="eraseGooglePath">
+          <button class="btn-google" id="eraseGoogleBtn" type="button" onclick="confirmEraseWithGoogle()">
+            <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.4-2.1 14.1-5.5l-6.5-5.5c-2 1.5-4.6 2.5-7.6 2.5-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.5l6.5 5.5C41.4 35.3 44 30.1 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg>
+            Confirm with Google
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" type="button" onclick="closeEraseModal()">Cancel</button>
+        <button class="btn-erase" id="eraseConfirmBtn" type="button" onclick="submitErasePassword()"><span>Erase everything</span><div class="spinner"></div></button>
+      </div>
+    </div>
+
+    <div id="eraseBusy" style="display:none;">
+      <div class="busy-spinner" id="busySpinner"></div>
+      <div class="busy-check" id="busyCheck">
+        <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div class="busy-title" id="busyTitle">Erasing all your data...</div>
+      <div class="busy-sub" id="busySub">This will only take a moment.</div>
+    </div>
+  </div>
+</div>
+
 <script>
 const BASE_URL = window.location.origin + '/cease-io-app';
   const $ = id => document.getElementById(id);
-  let toastTimer, userId, userEmail, userName;
+  let toastTimer, userId, userEmail, userName, userProviders = [], eraseStarted = false;
   let isDirty = false;
 
   function showToast(msg, type = 'info') {
@@ -562,11 +657,21 @@ const BASE_URL = window.location.origin + '/cease-io-app';
   /* ── Boot ── */
   async function init() {
     const { data: { session } } = await _supabase.auth.getSession();
-    if (!session) { window.location.href = 'login.html'; return; }
+    if (!session) {
+      // Returning from a Google re-auth (tokens still being processed) or an in-flight
+      // erase verification: don't bounce to login, let onAuthStateChange (SIGNED_IN) handle it.
+      if (window.location.hash.includes('access_token') || sessionStorage.getItem('cease_erase_intent_ts')) return;
+      window.location.href = 'login.html'; return;
+    }
 
     userId    = session.user.id;
     userEmail = session.user.email;
     userName  = session.user.user_metadata?.full_name || userEmail.split('@')[0];
+    userProviders = detectProviders(session.user);
+
+    // Normal page load (not a fresh OAuth return) — drop any leftover erase intent
+    // so a cancelled Google verification can never trigger a delete later.
+    if (!window.location.hash.includes('access_token')) sessionStorage.removeItem('cease_erase_intent_ts');
 
     const initials = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
     $('avatarEl').textContent    = initials;
@@ -735,6 +840,172 @@ const BASE_URL = window.location.origin + '/cease-io-app';
     const a    = document.createElement('a'); a.href = url; a.download = 'cease-io-all-data.txt'; a.click();
     URL.revokeObjectURL(url);
     showToast('Exported to text!', 'success');
+  }
+
+  /* ════════════ Erase all data ════════════ */
+  function detectProviders(user) {
+    const am = user.app_metadata || {};
+    let provs = Array.isArray(am.providers) ? am.providers.slice() : [];
+    if (!provs.length && am.provider) provs = [am.provider];
+    if (!provs.length && Array.isArray(user.identities)) provs = user.identities.map(i => i.provider);
+    return provs;
+  }
+
+  function openEraseModal() {
+    const hasPw     = userProviders.includes('email');
+    const hasGoogle = userProviders.includes('google');
+    // if detection failed, offer both options
+    const showPw     = hasPw     || (!hasPw && !hasGoogle);
+    const showGoogle = hasGoogle || (!hasPw && !hasGoogle);
+
+    $('erasePwPath').style.display     = showPw ? '' : 'none';
+    $('eraseConfirmBtn').style.display = showPw ? '' : 'none';
+    $('eraseGooglePath').style.display = showGoogle ? '' : 'none';
+    $('eraseOrDivider').style.display  = (showPw && showGoogle) ? '' : 'none';
+    $('verifyLabel').textContent = (showPw && showGoogle)
+      ? "Confirm it's you to continue"
+      : showGoogle ? 'Confirm with your Google account to continue'
+      : 'Enter your password to continue';
+
+    $('erasePassword').value = '';
+    $('erasePassword').classList.remove('error');
+    $('eraseConfirmBtn').classList.remove('loading');
+    $('eraseMain').style.display = 'block';
+    $('eraseBusy').style.display = 'none';
+    $('eraseSummary').textContent = 'Checking what will be removed...';
+    loadEraseSummary();
+
+    $('eraseOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    if (showPw) setTimeout(() => $('erasePassword').focus(), 120);
+  }
+
+  function closeEraseModal() {
+    $('eraseOverlay').classList.remove('show');
+    document.body.style.overflow = '';
+    $('eraseConfirmBtn').classList.remove('loading');
+  }
+
+  async function loadEraseSummary() {
+    try {
+      const [a, e] = await Promise.all([
+        _supabase.from('activities').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+        _supabase.from('daily_entries').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+      ]);
+      const ac = a.count || 0, ec = e.count || 0;
+      $('eraseSummary').textContent =
+        `${ac} ${ac === 1 ? 'activity' : 'activities'}  ·  ${ec} logged ${ec === 1 ? 'day' : 'days'} will be permanently deleted`;
+    } catch {
+      $('eraseSummary').textContent = 'All activities and logged time will be permanently deleted.';
+    }
+  }
+
+  // password show/hide + submit-on-enter
+  $('erasePwEye').addEventListener('click', () => {
+    const inp = $('erasePassword');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('erasePwIcon').innerHTML = show
+      ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+      : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  });
+  $('erasePassword').addEventListener('input', () => $('erasePassword').classList.remove('error'));
+  $('erasePassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitErasePassword(); });
+
+  // Password path: verify the password, then erase
+  async function submitErasePassword() {
+    const pw = $('erasePassword').value;
+    if (!pw) { showToast('Enter your password to confirm.', 'error'); $('erasePassword').focus(); return; }
+    const btn = $('eraseConfirmBtn');
+    btn.classList.add('loading');
+    try {
+      const { error } = await _supabase.auth.signInWithPassword({ email: userEmail, password: pw });
+      if (error) {
+        btn.classList.remove('loading');
+        $('erasePassword').classList.add('error');
+        showToast('Incorrect password. Please try again.', 'error');
+        return;
+      }
+      await performErase();
+    } catch (err) {
+      btn.classList.remove('loading');
+      showToast('Could not verify. Please try again.', 'error');
+    }
+  }
+
+  // Google path: re-authenticate via Google, then erase on return
+  async function confirmEraseWithGoogle() {
+    try {
+      sessionStorage.setItem('cease_erase_intent_ts', String(Date.now()));
+      const { error } = await _supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${BASE_URL}/settings.html` },
+      });
+      if (error) {
+        sessionStorage.removeItem('cease_erase_intent_ts');
+        showToast('Could not start Google verification.', 'error');
+      }
+    } catch (err) {
+      sessionStorage.removeItem('cease_erase_intent_ts');
+      showToast('Could not start Google verification.', 'error');
+    }
+  }
+
+  // Resume erase after a genuine Google re-auth. SIGNED_IN only fires on a fresh sign-in,
+  // never on a normal reload, so a cancelled verification can never reach this.
+  _supabase.auth.onAuthStateChange((event, session) => {
+    if (event !== 'SIGNED_IN' || !session || eraseStarted) return;
+    const ts = parseInt(sessionStorage.getItem('cease_erase_intent_ts') || '0', 10);
+    if (ts && (Date.now() - ts) < 5 * 60 * 1000) {
+      sessionStorage.removeItem('cease_erase_intent_ts');
+      userId    = session.user.id;
+      userEmail = session.user.email;
+      performErase();
+    }
+  });
+
+  // The actual deletion, shared by both paths
+  async function performErase() {
+    eraseStarted = true;
+    $('eraseMain').style.display = 'none';
+    $('busySpinner').style.display = 'block';
+    $('busyCheck').style.display = 'none';
+    $('busyTitle').textContent = 'Erasing all your data...';
+    $('busySub').textContent = 'This will only take a moment.';
+    $('eraseBusy').style.display = 'block';
+    $('eraseOverlay').classList.add('show');   // ensure visible (e.g. after a Google redirect)
+    document.body.style.overflow = 'hidden';
+
+    try {
+      // delete child rows first, then parents
+      await _supabase.from('daily_entries').delete().eq('user_id', userId);
+      await _supabase.from('user_settings').delete().eq('user_id', userId); // table may not exist (42P01) — fine
+      await _supabase.from('activities').delete().eq('user_id', userId);
+
+      // verify the deletes actually took effect (RLS without a DELETE policy fails silently)
+      const [a, e] = await Promise.all([
+        _supabase.from('activities').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+        _supabase.from('daily_entries').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+      ]);
+      if ((a.count || 0) > 0 || (e.count || 0) > 0) {
+        throw new Error('Some data could not be removed. Your Supabase tables may be missing a delete policy.');
+      }
+
+      // clear any local caches tied to this account
+      try { Object.keys(localStorage).filter(k => k.startsWith('cease_')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+
+      $('busySpinner').style.display = 'none';
+      $('busyCheck').style.display = 'flex';
+      $('busyTitle').textContent = 'All data erased';
+      $('busySub').textContent = 'Starting you fresh...';
+      setTimeout(() => { window.location.href = 'activity-setup.html'; }, 1700);
+    } catch (err) {
+      eraseStarted = false;
+      $('eraseBusy').style.display = 'none';
+      $('eraseMain').style.display = 'block';
+      $('eraseConfirmBtn').classList.remove('loading');
+      showToast(err.message || 'Could not erase data. Please try again.', 'error');
+    }
   }
 
   async function signOut() {
