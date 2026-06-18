@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}try{a(localStorage.getItem('cease_theme'));}catch(e){}try{window.addEventListener('storage',function(e){if(e.key==='cease_theme')a(e.newValue);});}catch(e){}})();</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sign Up — Cease.io</title>
@@ -797,6 +798,143 @@
     .desktop-only { display: none; }
     .card { max-width: 420px; width: 100%; }
   }
+
+  /* ════════════════════ LIGHT THEME ════════════════════
+     Dark is the default (original design). These rules apply only
+     when <html data-theme="light"> is set. Shared across all pages. */
+  html[data-theme="light"] {
+    --bg:          #e9eef6;
+    --green-acc:   #1f9d54;
+    --green:       #1f9d54;
+    --green-dim:   rgba(31,157,84,0.12);
+    --border:      rgba(17,26,43,0.12);
+    --input-bg:    rgba(17,26,43,0.045);
+    --input-hover: rgba(17,26,43,0.08);
+    --text:        #111a2b;
+    --muted:       rgba(17,26,43,0.52);
+    --label:       rgba(17,26,43,0.70);
+    --panel-solid: #ffffff;
+  }
+
+  /* ── Galaxy background → soft light canvas with a faint warm glow ── */
+  html[data-theme="light"] .bg-scene {
+    background: radial-gradient(ellipse 160% 130% at 15% 75%, #ffffff 0%, #eef1f8 45%, #e3e8f2 100%);
+  }
+  html[data-theme="light"] .bg-scene::after { opacity: 0.26; }
+  html[data-theme="light"] .bg-scene::before {
+    background: radial-gradient(ellipse 92% 60% at 50% 45%, transparent 0%, rgba(17,26,43,0.035) 100%);
+    animation: none; opacity: 1;
+  }
+  html[data-theme="light"] .blob-1,
+  html[data-theme="light"] .blob-2,
+  html[data-theme="light"] .blob-3,
+  html[data-theme="light"] .blob-4 { opacity: 0.15; }
+  html[data-theme="light"] .shooting-star { display: none; }
+
+  /* ── Elevated surfaces → white with soft shadow ── */
+  html[data-theme="light"] .panel,
+  html[data-theme="light"] .card,
+  html[data-theme="light"] .hero-card,
+  html[data-theme="light"] .right-panel,
+  html[data-theme="light"] .feature-card,
+  html[data-theme="light"] .modal-card {
+    background: #ffffff;
+    border-color: var(--border);
+    box-shadow: 0 1px 3px rgba(17,26,43,0.06), 0 1px 2px rgba(17,26,43,0.04);
+  }
+  html[data-theme="light"] .modal-card { box-shadow: 0 24px 80px rgba(17,26,43,0.22); }
+  html[data-theme="light"] .modal-overlay { background: rgba(17,26,43,0.4); }
+
+  /* ── Nav / chrome ── */
+  html[data-theme="light"] .topnav { background: rgba(255,255,255,0.86); border-color: var(--border); }
+  html[data-theme="light"] nav { background: rgba(255,255,255,0); }
+  html[data-theme="light"] nav.scrolled { background: rgba(255,255,255,0.86); border-bottom-color: var(--border); }
+  html[data-theme="light"] footer { background: rgba(255,255,255,0.55); border-top-color: var(--border); }
+  html[data-theme="light"] .bottom-tab-bar { background: rgba(255,255,255,0.93); border-top-color: var(--border); }
+  html[data-theme="light"] .toast {
+    background: #ffffff; color: var(--text); border-color: var(--border);
+    box-shadow: 0 8px 32px rgba(17,26,43,0.14);
+  }
+  html[data-theme="light"] .save-bar { background: rgba(255,255,255,0.96); border-color: var(--border); box-shadow: 0 8px 32px rgba(17,26,43,0.16); }
+
+  /* ── Dark fills → light ── */
+  html[data-theme="light"] .btn-social { background: #ffffff; border-color: var(--border); color: var(--text); }
+  html[data-theme="light"] .goal-input,
+  html[data-theme="light"] .act-select,
+  html[data-theme="light"] .scope { background: rgba(17,26,43,0.045); }
+
+  /* ── White-alpha fills / hovers → dark-alpha (so they stay visible) ── */
+  html[data-theme="light"] .nav-link:hover,
+  html[data-theme="light"] .btn-outline:hover,
+  html[data-theme="light"] .btn-ghost:hover,
+  html[data-theme="light"] .btn-nav:hover,
+  html[data-theme="light"] .btn-hero-secondary,
+  html[data-theme="light"] .btn-hero-secondary:hover,
+  html[data-theme="light"] .btn-social:hover:not(:disabled) { background: rgba(17,26,43,0.05); }
+
+  html[data-theme="light"] .strength-bar,
+  html[data-theme="light"] .toggle-track,
+  html[data-theme="light"] .req-dot,
+  html[data-theme="light"] .redirect-bar-wrap { background: rgba(17,26,43,0.14); }
+
+  html[data-theme="light"] .stats-bar,
+  html[data-theme="light"] .compare-table th:first-child,
+  html[data-theme="light"] .compare-table th:nth-child(2),
+  html[data-theme="light"] .compare-table td:first-child,
+  html[data-theme="light"] .compare-table td:nth-child(2) { background: rgba(17,26,43,0.03); }
+
+  html[data-theme="light"] .skeleton {
+    background: linear-gradient(90deg, rgba(17,26,43,0.04) 25%, rgba(17,26,43,0.08) 37%, rgba(17,26,43,0.04) 63%);
+    background-size: 400% 100%;
+  }
+
+  /* ── Green tints a touch stronger so they read on white ── */
+  html[data-theme="light"] .nav-link.active,
+  html[data-theme="light"] .demo-banner,
+  html[data-theme="light"] .goal-edit-link,
+  html[data-theme="light"] .btn-export { background: rgba(31,157,84,0.12); }
+  html[data-theme="light"] .btn-export:hover,
+  html[data-theme="light"] .goal-edit-link:hover { background: rgba(31,157,84,0.18); }
+
+  /* ── White text → dark (only where it sits on a now-light surface) ── */
+  html[data-theme="light"] .tab-item { color: rgba(17,26,43,0.5); }
+  html[data-theme="light"] .watermark { color: rgba(17,26,43,0.12); }
+  html[data-theme="light"] .feature-item { color: rgba(17,26,43,0.64); }
+  html[data-theme="light"] .cross,
+  html[data-theme="light"] .footer-brand,
+  html[data-theme="light"] .footer-copy { color: rgba(17,26,43,0.45); }
+  html[data-theme="light"] .field-select option,
+  html[data-theme="light"] .act-select option { color: #111a2b; background: #ffffff; }
+  html[data-theme="light"] .day-num { color: rgba(17,26,43,0.42); }
+  html[data-theme="light"] .wk-grid td.cell-z { color: rgba(17,26,43,0.26); }
+  html[data-theme="light"] .left-panel h2 em,
+  html[data-theme="light"] .section-title em,
+  html[data-theme="light"] .hero-title .outline { -webkit-text-stroke-color: rgba(17,26,43,0.42); }
+
+  /* ── final uncovered surfaces ── */
+  html[data-theme="light"] .week-nav,
+  html[data-theme="light"] .section {
+    background: #ffffff; border-color: var(--border);
+    box-shadow: 0 1px 3px rgba(17,26,43,0.06), 0 1px 2px rgba(17,26,43,0.04);
+  }
+  html[data-theme="light"] .wk-grid th.col-act,
+  html[data-theme="light"] .wk-grid td.col-act,
+  html[data-theme="light"] .wk-grid thead th.col-act { background: #ffffff; }
+  html[data-theme="light"] .day-tip,
+  html[data-theme="light"] .chart-tip {
+    background: #ffffff; border-color: var(--border); color: var(--text);
+    box-shadow: 0 8px 28px rgba(17,26,43,0.16);
+  }
+  html[data-theme="light"] .goal-line { border-top-color: rgba(17,26,43,0.25); }
+  html[data-theme="light"] .goal-line span { background: rgba(255,255,255,0.92); }
+
+  /* ── Theme switch segmented control (settings) ── */
+  .theme-seg { display: inline-flex; background: var(--input-bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+  .theme-seg button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: none; background: none; color: var(--muted); font-family: var(--font-body); font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 7px; transition: color 0.18s, background 0.18s; }
+  .theme-seg button svg { width: 15px; height: 15px; }
+  .theme-seg button.active { background: var(--green-acc); color: #ffffff; }
+  html[data-theme="light"] .theme-seg button.active { color: #ffffff; }
+
 </style>
 </head>
 <body>
