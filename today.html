@@ -272,6 +272,11 @@
     -webkit-tap-highlight-color: transparent;
   }
   .day-jump:hover { background: rgba(46,204,113,0.2); }
+  /* Remove the default browser focus ring; show a subtle on-brand ring for keyboard nav only */
+  .day-nav-btn:focus, .day-nav-current:focus, .day-jump:focus, .date-chip:focus { outline: none; }
+  .day-nav-btn:focus-visible, .day-nav-current:focus-visible, .day-jump:focus-visible, .date-chip:focus-visible {
+    outline: 2px solid var(--green-acc); outline-offset: 2px;
+  }
   .date-input-hidden { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden; }
   .btn-export {
     height: 34px; padding: 0 14px; border-radius: 9px;
@@ -477,8 +482,14 @@
   }
   @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
+  /* ── Tablet: switch to one column before the two-column layout gets cramped ── */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .panel-right { position: static; }
+  }
+
   /* ── Mobile ── */
-  @media (max-width: 767px) {
+  @media (max-width: 768px) {
     .main { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 16px; }
     .topnav { padding: 14px 16px; }
     .nav-links { display: none; }
@@ -486,6 +497,13 @@
     .btn-export { display: flex; }
     .date-chip { display: none; }
     #manageLink { display: inline-flex; }
+    /* Keep the day navigator on one row (no awkward wrap of the Today button) */
+    .day-nav { flex-wrap: nowrap; gap: 6px; }
+    .day-nav-btn { width: 32px; flex-shrink: 0; }
+    .day-nav-current { flex: 0 1 auto; min-width: 0; padding: 5px 11px; }
+    .day-nav-text { min-width: 0; }
+    .day-nav-day, .day-nav-full { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .day-jump { flex-shrink: 0; padding: 0 12px; }
     .panel { padding: 22px 18px; }
     .panel-right { position: static; }
     .summary-total { font-size: 2.4rem; }
