@@ -240,43 +240,36 @@
   }
   .date-chip:hover { background: var(--input-hover); border-color: rgba(46,204,113,0.4); }
 
-  /* ── Day navigator (pick / step through days to backfill past entries) ── */
-  .day-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-  .day-nav-btn {
-    width: 34px; height: 40px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 10px; border: 1px solid var(--border); background: var(--input-bg);
-    color: var(--text); font-size: 20px; line-height: 1; cursor: pointer;
-    transition: background var(--transition), opacity var(--transition);
+  /* ── Day navigator (mirrors the Weekly week-nav: arrows flank a centered date) ── */
+  .day-nav { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+  .dn-btn {
+    width: 40px; height: 40px; flex-shrink: 0; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--input-bg); color: var(--text);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background var(--transition), border-color var(--transition), opacity var(--transition);
     -webkit-tap-highlight-color: transparent;
   }
-  .day-nav-btn:hover:not(:disabled) { background: var(--input-hover); }
-  .day-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-  .day-nav-current {
-    display: flex; align-items: center; gap: 10px; padding: 5px 14px; height: 40px;
-    border-radius: 10px; border: 1px solid var(--border); background: var(--input-bg);
-    cursor: pointer; transition: background var(--transition), border-color var(--transition);
+  .dn-btn:hover:not(:disabled) { background: var(--input-hover); }
+  .dn-btn:active:not(:disabled) { transform: scale(0.94); }
+  .dn-btn:disabled { opacity: 0.28; cursor: default; }
+  .day-nav-center { text-align: center; min-width: 0; flex: 1; }
+  .day-range {
+    font-family: var(--font-head); font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em;
+    color: var(--text); background: none; border: none; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; max-width: 100%;
     -webkit-tap-highlight-color: transparent;
   }
-  .day-nav-current:hover { background: var(--input-hover); border-color: rgba(46,204,113,0.45); }
-  .day-nav-current > svg { color: var(--green-acc); flex-shrink: 0; }
-  .day-nav-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
-  .day-nav-day { font-family: var(--font-head); font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: 0.01em; }
-  .day-nav-full { font-size: 11px; color: var(--muted); }
-  .day-nav-chev { color: var(--muted); flex-shrink: 0; }
-  .day-jump {
-    height: 40px; padding: 0 14px; border-radius: 10px;
-    border: 1px solid rgba(46,204,113,0.35); background: rgba(46,204,113,0.1);
-    color: var(--green-acc); font-size: 12px; font-weight: 600; font-family: var(--font-body);
-    cursor: pointer; transition: background var(--transition);
-    -webkit-tap-highlight-color: transparent;
+  .day-range > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day-range svg { color: var(--green-acc); flex-shrink: 0; opacity: 0.9; }
+  .day-range:hover { color: var(--green-acc); }
+  .day-rel { font-size: 11.5px; color: var(--muted); margin-top: 2px; display: inline-flex; align-items: center; gap: 8px; justify-content: center; }
+  .day-rel .jump {
+    border: none; background: rgba(46,204,113,0.1); color: var(--green-acc);
+    border-radius: 6px; padding: 2px 8px; font-size: 11px; font-family: var(--font-body);
+    font-weight: 500; cursor: pointer; transition: background var(--transition);
   }
-  .day-jump:hover { background: rgba(46,204,113,0.2); }
-  /* Remove the default browser focus ring; show a subtle on-brand ring for keyboard nav only */
-  .day-nav-btn:focus, .day-nav-current:focus, .day-jump:focus, .date-chip:focus { outline: none; }
-  .day-nav-btn:focus-visible, .day-nav-current:focus-visible, .day-jump:focus-visible, .date-chip:focus-visible {
-    outline: 2px solid var(--green-acc); outline-offset: 2px;
-  }
+  .day-rel .jump:hover { background: rgba(46,204,113,0.2); }
+  .day-rel .jump.hide { display: none; }
   .date-input-hidden { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden; }
   .btn-export {
     height: 34px; padding: 0 14px; border-radius: 9px;
@@ -482,14 +475,8 @@
   }
   @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-  /* ── Tablet: switch to one column before the two-column layout gets cramped ── */
-  @media (max-width: 900px) {
-    .main { grid-template-columns: 1fr; }
-    .panel-right { position: static; }
-  }
-
   /* ── Mobile ── */
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .main { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 16px; }
     .topnav { padding: 14px 16px; }
     .nav-links { display: none; }
@@ -497,13 +484,6 @@
     .btn-export { display: flex; }
     .date-chip { display: none; }
     #manageLink { display: inline-flex; }
-    /* Keep the day navigator on one row (no awkward wrap of the Today button) */
-    .day-nav { flex-wrap: nowrap; gap: 6px; }
-    .day-nav-btn { width: 32px; flex-shrink: 0; }
-    .day-nav-current { flex: 0 1 auto; min-width: 0; padding: 5px 11px; }
-    .day-nav-text { min-width: 0; }
-    .day-nav-day, .day-nav-full { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .day-jump { flex-shrink: 0; padding: 0 12px; }
     .panel { padding: 22px 18px; }
     .panel-right { position: static; }
     .summary-total { font-size: 2.4rem; }
@@ -737,16 +717,24 @@
     <!-- LEFT: Log form -->
     <div class="panel">
       <div class="panel-title">Daily Time Entry</div>
-      <!-- Day navigator: step or pick any past day to log/edit; capped at today (no future) -->
+      <!-- Day navigator (same layout as the Weekly page: arrows flank the date, jump pill below) -->
       <div class="day-nav">
-        <button class="day-nav-btn" id="prevDayBtn" onclick="changeDay(-1)" title="Previous day" aria-label="Previous day">‹</button>
-        <button class="day-nav-current" onclick="openPicker()" title="Pick a date" aria-label="Pick a date">
-          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span class="day-nav-text"><span class="day-nav-day" id="dayNavDay">Today</span><span class="day-nav-full" id="dayNavFull">—</span></span>
-          <svg class="day-nav-chev" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        <button class="dn-btn" id="prevDayBtn" onclick="changeDay(-1)" aria-label="Previous day">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <button class="day-nav-btn" id="nextDayBtn" onclick="changeDay(1)" title="Next day" aria-label="Next day">›</button>
-        <button class="day-jump" id="todayJumpBtn" onclick="jumpToToday()" style="display:none;" title="Jump to today">Today</button>
+        <div class="day-nav-center">
+          <button class="day-range" id="dayRangeBtn" onclick="openPicker()" title="Pick a date" aria-label="Pick a date">
+            <span id="dayNavDate">—</span>
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </button>
+          <div class="day-rel">
+            <span id="dayRel">—</span>
+            <button class="jump" id="todayJumpBtn" onclick="jumpToToday()">Today</button>
+          </div>
+        </div>
+        <button class="dn-btn" id="nextDayBtn" onclick="changeDay(1)" aria-label="Next day">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
         <input type="date" id="datePicker" class="date-input-hidden" onchange="onDatePicked()" aria-hidden="true" tabindex="-1" />
       </div>
       <div class="panel-sub">Log hours for each activity using the dropdown. Tenths of an hour (0.1 = 6 min, 0.5 = 30 min, 1.0 = 1 hr). Pick a past day above if you forgot to log it.</div>
@@ -880,12 +868,14 @@ const BASE_URL = window.location.origin + '/cease-io-app';
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   }
 
-  // Friendly name for the picked day: Today / Yesterday / weekday
+  // Friendly name for the picked day: Today / Yesterday / N days ago (matches Weekly's style)
   function relativeDayLabel(iso) {
     if (iso === todayStr) return 'Today';
     if (iso === shiftDate(todayStr, -1)) return 'Yesterday';
-    const d = new Date(iso + 'T12:00:00');
-    return d.toLocaleDateString('en-US', { weekday: 'long' });
+    const a = new Date(iso + 'T12:00:00');
+    const b = new Date(todayStr + 'T12:00:00');
+    const days = Math.round((b - a) / 86400000);
+    return `${days} days ago`;
   }
 
   /* ── Day navigation (backfill any past day, capped at today) ── */
@@ -893,11 +883,11 @@ const BASE_URL = window.location.origin + '/cease-io-app';
   // Update everything that depends on which day is selected
   function refreshDayUI() {
     const onToday = (viewDate === todayStr);
-    // Card navigator
-    $('dayNavDay').textContent  = relativeDayLabel(viewDate);
-    $('dayNavFull').textContent = formatDateLabel(viewDate);
-    $('nextDayBtn').disabled = onToday;                 // can't log the future
-    $('todayJumpBtn').style.display = onToday ? 'none' : 'inline-flex';
+    // Card navigator: date is the title, relative label + jump pill sit below it (same as Weekly)
+    $('dayNavDate').textContent = formatDateLabel(viewDate);
+    $('dayRel').textContent = relativeDayLabel(viewDate);
+    $('todayJumpBtn').classList.toggle('hide', onToday);   // hide the jump pill when already on today
+    $('nextDayBtn').disabled = onToday;                    // can't log the future
     // Top-right chip (desktop)
     $('dateLabel').textContent = formatDateLabel(viewDate);
     // Dynamic labels
