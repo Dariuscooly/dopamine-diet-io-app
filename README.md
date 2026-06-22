@@ -1,7 +1,7 @@
 # Cease.io
 
 > **Track time. Own your progress.**
-> A timesheet-based habit tracker that gamifies how hours are invested — not just whether a habit was completed.
+> A timesheet-based habit tracker that gamifies how hours are invested, not just whether a habit was completed.
 
 ---
 
@@ -15,11 +15,13 @@
 - [Database Schema](#database-schema)
 - [User Flow](#user-flow)
 - [Pages & Features](#pages--features)
+- [Navigation](#navigation)
 - [Authentication Flow](#authentication-flow)
 - [Data Model](#data-model)
 - [Design System](#design-system)
 - [Local Development](#local-development)
 - [Environment Setup](#environment-setup)
+- [Deployment](#deployment)
 - [Roadmap](#roadmap)
 - [Future & Potential Features](#future--potential-features)
 
@@ -27,7 +29,7 @@
 
 ## Overview
 
-Cease.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. Cease.io treats time as the primary metric — how many hours you put into each area of your life, measured weekly, summarized yearly, and gamified over time.
+Cease.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. Cease.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and gamified over time.
 
 The app is built for a narrow initial audience: structured, accountability-driven individuals who already track time manually (in Excel, notes, etc.) and want a clean, mobile-friendly interface to replace that workflow.
 
@@ -37,13 +39,14 @@ The app is built for a narrow initial audience: structured, accountability-drive
 
 | Other habit apps | Cease.io |
 |---|---|
-| Track completion (✓ / ✗) | Track time invested (hours) |
+| Track completion (done / not done) | Track time invested (hours) |
 | Daily streaks | Weekly summaries |
 | Push notification pressure | Optional, minimal notifications |
 | Social feeds | Private, personal data |
 | Generic categories | User-defined activities + categories |
 | No export | CSV + text export built in |
 | No yearly view | Weekly + yearly + all-time summaries |
+| Light only | Light and dark themes |
 
 ---
 
@@ -56,10 +59,12 @@ The app is built for a narrow initial audience: structured, accountability-drive
 | Backend / Auth | Supabase (PostgreSQL + Auth + RLS) |
 | Auth Methods | Email/password, Google OAuth, Apple OAuth |
 | Database | PostgreSQL via Supabase |
-| Hosting (dev) | Local server (`127.0.0.1:8080`) |
+| Theming | CSS custom properties, light/dark with localStorage persistence |
+| Hosting (live) | GitHub Pages |
+| Hosting (dev) | Local static server (`127.0.0.1:8080`) |
 | Version Control | Git |
 
-No build tools, no bundler, no framework — intentionally kept simple for the alpha so the focus stays on the product and data model rather than infrastructure.
+No build tools, no bundler, no framework. Intentionally kept simple so the focus stays on the product and data model rather than infrastructure. Every page is a standalone HTML file that loads the Supabase JS SDK from a CDN.
 
 ---
 
@@ -73,13 +78,18 @@ cease-io/
 ├── signup.html             # Sign up + email verification
 ├── reset-password.html     # Password reset (from email link)
 ├── activity-setup.html     # Create and manage activities
-├── today.html              # Daily time entry
-├── weekly.html             # Weekly progress view       [planned]
-├── summary.html            # Monthly / yearly summary   [planned]
-├── settings.html           # Account + preferences      [planned]
+├── today.html              # Daily time entry + past-day backfill
+├── weekly.html             # Weekly progress view
+├── summary.html            # Monthly / yearly / all-time summary
+├── settings.html           # Account, theme, weekly goal, data
+│
+├── email_confirm.html      # Supabase email template (confirm signup)
+├── email_reset.html        # Supabase email template (password reset)
 │
 └── README.md
 ```
+
+All application pages are implemented. `email_confirm.html` and `email_reset.html` are custom Supabase email templates, not routes in the app.
 
 ---
 
@@ -105,6 +115,8 @@ cease-io/
 │        ▼               ▼               ▼             │
 │   weekly.html    summary.html    settings.html       │
 │                                                     │
+│   (top nav on desktop, bottom tab bar on mobile)    │
+│                                                     │
 └────────────────────────┬────────────────────────────┘
                          │ Supabase JS SDK (REST)
                          ▼
@@ -121,12 +133,13 @@ cease-io/
 │   └──────────────┘     │  ├────────────────────┤  │  │
 │                        │  │ daily_entries      │  │  │
 │                        │  ├────────────────────┤  │  │
-│                        │  │ weekly_summaries   │  │  │
-│                        │  │ [planned]          │  │  │
+│                        │  │ user_settings      │  │  │
 │                        │  └────────────────────┘  │  │
 │                        └──────────────────────────┘  │
 └─────────────────────────────────────────────────────┘
 ```
+
+The weekly and summary views are computed client-side. They query all of a user's `daily_entries` rows and aggregate them by date in the browser, so there is no separate rollup table to keep in sync. Any entry that is added or edited (including a backfilled past day) automatically flows into both views on the next load.
 
 ---
 
@@ -171,19 +184,32 @@ create policy "Users manage own entries" on daily_entries
   for all using (auth.uid() = user_id);
 ```
 
+### `user_settings`
+One row per user. Holds account-level preferences such as the overall weekly productivity goal.
+
+```sql
+create table user_settings (
+  user_id          uuid      primary key references auth.users(id) on delete cascade,
+  weekly_goal_hrs  numeric   default 90         -- overall weekly productivity target
+);
+
+alter table user_settings enable row level security;
+create policy "Users manage own settings" on user_settings
+  for all using (auth.uid() = user_id);
+```
+
 ### Entity Relationship
 
 ```
 auth.users
     │
-    │ 1:many
-    ▼
-activities
+    ├── 1:1 ──► user_settings
     │
-    │ activity_hours JSONB references activity.id
-    │
-    ▼
-daily_entries
+    ├── 1:many ──► activities
+    │                  │
+    │                  │ activity_hours JSONB references activity.id
+    │                  ▼
+    └── 1:many ──► daily_entries
 ```
 
 ---
@@ -223,15 +249,13 @@ redirectAfterLogin()
                                          │
                                          ├── Log time per activity (dropdown)
                                          ├── Notes field
-                                         ├── Auto-save (debounced 1.2s)
-                                         ├── Manual save
+                                         ├── Auto-save (debounced) + manual save
                                          ├── Live summary panel
+                                         ├── Step / pick any past day to backfill
                                          │
-                                         ▼
-                                   weekly.html  [planned]
-                                         │
-                                         ▼
-                                   summary.html [planned]
+                       ┌─────────────────┼─────────────────┐
+                       ▼                 ▼                 ▼
+                  weekly.html       summary.html      settings.html
 ```
 
 ---
@@ -242,9 +266,9 @@ redirectAfterLogin()
 - Email/password login via Supabase `signInWithPassword`
 - Google + Apple OAuth via `signInWithOAuth`
 - Unverified email warning banner with resend link
-- Forgot password flow → email → `reset-password.html`
-- `checkExistingSession()` on load — handles auto-session from email verification link
-- Smart redirect: 0 activities → `activity-setup.html`, 1+ → `today.html`
+- Forgot password flow to email to `reset-password.html`
+- `checkExistingSession()` on load, handles auto-session from email verification link
+- Smart redirect: 0 activities to `activity-setup.html`, 1+ to `today.html`
 
 ### `signup.html`
 - Full name, email, password, confirm password
@@ -254,24 +278,59 @@ redirectAfterLogin()
 - Email verification pending state with 60s resend countdown
 - Google + Apple OAuth
 
+### `reset-password.html`
+- Reached from the password-reset email link
+- Validates the recovery session, then `supabase.auth.updateUser({ password })`
+- Redirects back to `login.html` on success
+
 ### `activity-setup.html`
 - Add activities with name, category, weekly goal, active/inactive status
-- Category color tied to category (not custom color picker) — Spiritual: purple, Physical: orange, Career: blue, Learning: yellow, Other: slate
+- Category color tied to category (not a custom color picker): Spiritual purple, Physical orange, Career blue, Learning yellow, Other slate
 - Full CRUD: add, edit (inline), delete, toggle active
-- Reads/writes to `activities` table with RLS
-- Continue → `today.html` (only if at least 1 activity exists)
+- Reads/writes the `activities` table with RLS
+- Returning users see "Manage Activities" with a Today shortcut; first-time users see a Continue button to `today.html` (only once at least 1 activity exists)
 
 ### `today.html`
-- Loads active activities from `activities` table for current user
+- Loads active activities from `activities` for the current user
 - Dropdown input per activity: 0.1 to 16.0 in 0.1 steps
 - Live minute hint below each dropdown (0.1 = 6 min, 0.5 = 30 min, etc.)
 - Row highlights green when a value is entered
 - Optional notes field
-- Auto-save debounced 1.2s after any change
-- Manual "Save Today's Entry" button
-- Summary panel (sticky desktop): total hrs, count, progress bar vs daily goal, hours remaining, breakdown list
+- Auto-save debounced after any change, plus a manual save button
+- Summary panel (sticky on desktop): total hrs, count, progress bar vs daily goal, hours remaining, breakdown list
 - Quick export: CSV and plain text download
-- Reads/writes to `daily_entries` table via upsert
+- Reads/writes `daily_entries` via insert/update (upsert by user + date)
+- **Day navigator (backfill):** prev/next arrows step through days, or tap the date to open a native date picker, to log or edit any past day if you forgot to record it. The view is capped at today (no future entries). A green "Today" pill jumps back to the current day, and the relative label reads Today / Yesterday / N days ago. The navigator mirrors the weekly page's week navigator. Labels such as the summary heading and save button update to reflect whether you are on today or a past day. Backfilled entries automatically appear in the weekly and summary views.
+
+### `weekly.html`
+- Week navigator: prev/next arrows flank the centered week range, with a "Jump to this week" pill and a relative label (This week / Last week / N weeks ago); next is disabled on the current week and prev stops at the earliest week that has data
+- Weekly gauge showing total hours logged vs the overall weekly goal
+- Bar chart of daily totals across the week
+- Per-activity grid: hours logged vs each activity's weekly goal
+- Residual / unaccounted time vs the weekly productivity target
+- Aggregates all `daily_entries` client-side by week
+
+### `summary.html`
+- All-time and yearly totals, with year tabs for each year that has data
+- Monthly chart of hours over the year
+- Category breakdown of where time goes
+- Averages and trends derived from the full `daily_entries` history
+- Aggregates all `daily_entries` client-side, no rollup table
+
+### `settings.html`
+- Light/dark theme toggle (persisted, applied before paint to avoid a flash)
+- Overall weekly productivity goal (stored in `user_settings`, default 90)
+- Account information and sign out
+- Data and export controls
+
+---
+
+## Navigation
+
+Every authenticated page shares the same navigation:
+
+- **Desktop:** a top nav bar with the Cease.io wordmark, links to Today / Weekly / Summary / Settings, and contextual actions (such as Export, Manage Activities, and Sign out).
+- **Mobile:** a fixed bottom tab bar with Today / Weekly / Summary / Settings, and a trimmed top bar. The active tab is highlighted in the brand green in both themes.
 
 ---
 
@@ -283,26 +342,26 @@ Email/Password
 signup.html
   └── supabase.auth.signUp({ email, password, options: { emailRedirectTo } })
         └── Supabase sends confirmation email
-              └── User clicks link → redirected to login.html
+              └── User clicks link, redirected to login.html
                     └── checkExistingSession() detects session
-                          └── redirectAfterLogin() → routes by activity count
+                          └── redirectAfterLogin() routes by activity count
 
 login.html
   └── supabase.auth.signInWithPassword({ email, password })
-        └── success → redirectAfterLogin()
-        └── "Email not confirmed" → show warning banner + resend link
+        └── success, redirectAfterLogin()
+        └── "Email not confirmed", show warning banner + resend link
 
 OAuth (Google / Apple)
 ──────────────────────
   └── supabase.auth.signInWithOAuth({ provider, options: { redirectTo: login.html } })
-        └── OAuth completes → redirected to login.html
+        └── OAuth completes, redirected to login.html
               └── checkExistingSession() detects session
                     └── redirectAfterLogin()
 
 Forgot Password
 ───────────────
   └── supabase.auth.resetPasswordForEmail(email, { redirectTo: reset-password.html })
-        └── User clicks link → reset-password.html
+        └── User clicks link, reset-password.html
               └── supabase.auth.updateUser({ password: newPassword })
                     └── redirect to login.html
 ```
@@ -323,27 +382,42 @@ The `activity_hours` column is a JSONB object where keys are activity UUIDs and 
 }
 ```
 
-This means the full activity list + names are always resolved from the `activities` table — the entry itself only stores IDs and hours. This keeps entries lightweight and allows activity names/categories to be updated without migrating historical data.
+The full activity list and names are always resolved from the `activities` table. The entry itself only stores IDs and hours. This keeps entries lightweight and lets activity names and categories change without migrating historical data.
+
+### Weekly goal
+
+The overall weekly productivity target lives in `user_settings.weekly_goal_hrs` (default 90) and drives the weekly gauge and the residual / unaccounted-time calculations. Per-activity weekly goals live on each `activities` row.
 
 ---
 
 ## Design System
 
+### Theme
+
+Cease.io ships with a light and a dark theme. The theme is toggled in Settings, stored in `localStorage` under the key `cease_theme`, and applied before the page paints to prevent a flash of the wrong theme. Dark is the default. Light styles are scoped under `html[data-theme="light"]`, and every color is a CSS custom property so both themes share one layout.
+
 ### Colors
 
-| Token | Value | Usage |
-|---|---|---|
-| `--bg` | `#1a1a1a` | Page background |
-| `--green-acc` | `#2ecc71` | Primary accent, CTAs, active states |
-| `--border` | `rgba(255,255,255,0.10)` | Card and input borders |
-| `--input-bg` | `rgba(255,255,255,0.06)` | Input field background |
-| `--muted` | `rgba(255,255,255,0.45)` | Secondary text, hints |
-| `--err` | `#e74c3c` | Error states |
-| `--cat-spiritual` | `#a78bfa` | Spiritual category |
-| `--cat-physical` | `#f97316` | Physical category |
-| `--cat-career` | `#38bdf8` | Career category |
-| `--cat-learning` | `#facc15` | Learning category |
-| `--cat-other` | `#94a3b8` | Other category |
+| Token | Dark (default) | Light (`data-theme="light"`) | Usage |
+|---|---|---|---|
+| `--bg` | `#060a14` | light page background | Page background |
+| `--panel-solid` | `#0c1120` | `#ffffff` | Card / panel surface |
+| `--text` | `#ffffff` | `#111a2b` | Primary text |
+| `--green-acc` | `#2ecc71` | `#1f9d54` | Primary accent, CTAs, active states |
+| `--label` | `rgba(255,255,255,0.65)` | `rgba(17,26,43,0.65)` | Field labels |
+| `--muted` | `rgba(255,255,255,0.45)` | `rgba(17,26,43,0.45)` | Secondary text, hints |
+| `--border` | `rgba(255,255,255,0.08–0.12)` | `rgba(17,26,43,0.08–0.12)` | Card and input borders |
+| `--input-bg` | `rgba(255,255,255,0.06)` | `rgba(17,26,43,0.04)` | Input field background |
+
+### Category colors (both themes)
+
+| Category | Value |
+|---|---|
+| Spiritual | `#a78bfa` |
+| Physical | `#f97316` |
+| Career | `#38bdf8` |
+| Learning | `#facc15` |
+| Other | `#94a3b8` |
 
 ### Typography
 
@@ -356,8 +430,8 @@ This means the full activity list + names are always resolved from the `activiti
 
 | Breakpoint | Layout |
 |---|---|
-| `< 768px` | Single column, stacked panels |
-| `≥ 960px` | Desktop split (left panel + right panel) |
+| `< 768px` | Single column, stacked panels, bottom tab bar |
+| `>= 768px` | Desktop split (left panel + right panel), top nav |
 
 ---
 
@@ -394,14 +468,14 @@ Create a project at [supabase.com](https://supabase.com). Note your:
 
 ### 2. Supabase Auth Settings
 
-In **Authentication → Sign In / Providers**:
+In **Authentication, Sign In / Providers**:
 - Enable Email provider
 - Enable "Confirm email" toggle
 - Enable Google and/or Apple if using OAuth
 
-In **Authentication → URL Configuration**:
-- Site URL: `http://127.0.0.1:8080/`
-- Redirect URLs: `http://127.0.0.1:8080/login.html`
+In **Authentication, URL Configuration**:
+- Site URL: your live URL (and `http://127.0.0.1:8080/` for local dev)
+- Redirect URLs: the deployed `login.html` and `reset-password.html`, plus the local equivalents
 
 ### 3. Database Tables
 
@@ -436,27 +510,46 @@ create table daily_entries (
 alter table daily_entries enable row level security;
 create policy "Users manage own entries" on daily_entries
   for all using (auth.uid() = user_id);
+
+-- User settings table
+create table user_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  weekly_goal_hrs numeric default 90
+);
+alter table user_settings enable row level security;
+create policy "Users manage own settings" on user_settings
+  for all using (auth.uid() = user_id);
 ```
 
 ### 4. Wire the Supabase client
 
-In every HTML file, replace:
+In every HTML file, set the project URL and publishable key:
 
 ```js
+const { createClient } = supabase;
 const _supabase = createClient(
   'https://zfdxwqwzhzgcdorppcsi.supabase.co',
-  'YOUR_PUBLISHABLE_KEY_HERE'   // ← paste your sb_publishable_... key here
+  'YOUR_PUBLISHABLE_KEY_HERE'   // paste your sb_publishable_... key here
 );
 ```
 
 ---
 
+## Deployment
+
+The app is a set of static files and is served from **GitHub Pages**. To deploy, push to the configured Pages branch and let Pages publish the site.
+
+Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. When deploying, make sure the Supabase **Site URL** and **Redirect URLs** include the live GitHub Pages origin so email confirmation, OAuth, and password reset redirect correctly.
+
+---
+
 ## Roadmap
 
-### Alpha (current)
+### Alpha (done)
 - [x] Sign up with email verification
 - [x] Login with smart redirect
 - [x] Forgot password flow
+- [x] Reset password page (completes the forgot-password flow)
 - [x] Activity setup (CRUD, category colors)
 - [x] Daily time entry with dropdown input
 - [x] Live summary panel
@@ -464,19 +557,21 @@ const _supabase = createClient(
 - [x] CSV + text export
 - [x] Supabase RLS on all tables
 
-### Beta (next)
-- [ ] Weekly progress page — bar chart of daily totals, progress bars per activity vs goal
-- [ ] Summary page — yearly/all-time totals, trend line, activity breakdown donut
-- [ ] Settings page — account info, preferences, data export
-- [ ] Reset password page — complete the forgot password flow
-- [ ] Week navigation — scroll back to past weeks
+### Beta (done)
+- [x] Weekly progress page: gauge, daily-totals bar chart, per-activity progress vs goal, residual time
+- [x] Week navigation: step back to past weeks + jump to this week
+- [x] Summary page: yearly / all-time totals, monthly chart, category breakdown, year tabs
+- [x] Settings page: account info, weekly goal, data controls
+- [x] Light/dark theme with persistence
+- [x] Mobile bottom tab bar navigation
+- [x] Past-day backfill: day navigator to log or edit any earlier day
 
-### V1
-- [ ] Gamification layer — weekly score (0–100), Gold/Silver/Bronze week
-- [ ] Badges — accumulated hours milestones (50h, 100h, 250h per activity)
-- [ ] Streaks — consecutive weeks hitting total weekly target
-- [ ] Residual time — show unaccounted hours ("where did the rest go?")
-- [ ] Weekly lock — prevent editing entries older than X days
+### V1 (next)
+- [ ] Gamification layer: weekly score (0 to 100), Gold/Silver/Bronze week
+- [ ] Badges: accumulated hours milestones (50h, 100h, 250h per activity)
+- [ ] Streaks: consecutive weeks hitting the total weekly target
+- [ ] Category-level goals (set targets per category, not only per activity)
+- [ ] Weekly lock: prevent editing entries older than X days
 
 ---
 
@@ -485,11 +580,11 @@ const _supabase = createClient(
 ### AI Insights
 Natural language summaries of your time data. Examples:
 - *"You spend 40% less time on Quran in winter months"*
-- *"Your Work hours spike on Tuesdays — consider redistributing"*
+- *"Your Work hours spike on Tuesdays, consider redistributing"*
 - *"You've never hit your CPA goal in a week with Muay Thai 3+ days"*
 
 ### Category-Level Goals
-Per Taariq's feedback: set goals at the category level (e.g. Spiritual: 12 hrs/week) rather than just per activity. This nudges users to balance time across life areas rather than overspending on any one bucket.
+Per Taariq's feedback: set goals at the category level (e.g. Spiritual: 12 hrs/week) rather than only per activity. This nudges users to balance time across life areas rather than overspending on any one bucket.
 
 ### Time Timers
 Instead of manual decimal entry, allow users to start/stop a timer per activity. Time gets rounded to the nearest 0.1 and logged automatically. Reduces the friction of mental math while keeping the timesheet model.
@@ -498,13 +593,13 @@ Instead of manual decimal entry, allow users to start/stop a timer per activity.
 Support multiple sets of activities (e.g. "Ramadan mode" vs "Regular mode") that can be switched without deleting historical data.
 
 ### Social / Group Comparisons
-Opt-in accountability groups where users can see anonymized weekly scores or category breakdowns. Not social media — more like a private leaderboard with friends.
+Opt-in accountability groups where users can see anonymized weekly scores or category breakdowns. Not social media, more like a private leaderboard with friends.
 
 ### Apple Health / Google Fit Integration
 Auto-pull workout duration from health platforms and pre-fill Physical category activities (Gym, Muay Thai, etc.) so users don't have to manually log what their phone already knows.
 
 ### Offline-First Mode
-Local-first storage with background sync to Supabase. Allows logging without internet connection — important for end-of-day logging in low-connectivity situations.
+Local-first storage with background sync to Supabase. Allows logging without an internet connection, important for end-of-day logging in low-connectivity situations.
 
 ### Push Notifications
 Two and only two:
@@ -517,13 +612,10 @@ No streaks pressure, no motivational quotes, no social nudges.
 Full weekly or yearly export in formatted Excel (matching the original spreadsheet structure) or a PDF report. Respects the data ownership principle from the roadmap doc.
 
 ### Native Mobile App
-React Native or Flutter wrapper around the same Supabase backend. The web app is mobile-first by design, making this a relatively straightforward port. iOS App Store would be the primary distribution target for V1 mobile.
+React Native or Flutter wrapper around the same Supabase backend. The web app is mobile-first by design, making this a relatively straightforward port. The iOS App Store would be the primary distribution target for V1 mobile.
 
 ### Year-over-Year Comparison
-Side-by-side view of the same week across multiple years — how does week 12 of 2026 compare to week 12 of 2025 across all activities?
-
-### Residual / Free Time Tracking
-Visualization of the gap between total productive hours logged and the user-defined productivity goal (e.g. 90 hrs/week). Shows daily and weekly averages of unaccounted time — answers the question: *"Where did the rest of my life go?"*
+Side-by-side view of the same week across multiple years: how does week 12 of 2026 compare to week 12 of 2025 across all activities?
 
 ---
 
@@ -535,7 +627,7 @@ This is a private alpha project. For feedback or bugs, contact the development t
 
 ## License
 
-Private — all rights reserved. Cease.io alpha.
+Private, all rights reserved. Cease.io alpha.
 
 ---
 
