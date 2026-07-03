@@ -286,6 +286,11 @@
     gap: 24px; max-width: 1140px; margin: 0 auto; width: 100%; padding: 32px 28px;
   }
 
+  /* ── Page header (matches Settings) ── */
+  .page-header { grid-column: 1 / -1; }
+  .page-header h1 { font-family: var(--font-head); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: var(--muted); }
+
   /* ── Panels ── */
   .panel {
     background: rgba(28,26,26,0.65); border: 1px solid var(--border);
@@ -713,6 +718,11 @@
 
   <!-- Main -->
   <div class="main">
+
+    <div class="page-header">
+      <h1>Today</h1>
+      <p>Log hours for each activity and keep every day accounted for</p>
+    </div>
 
     <!-- LEFT: Log form -->
     <div class="panel">

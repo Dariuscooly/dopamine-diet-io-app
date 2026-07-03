@@ -247,6 +247,11 @@
     gap: 28px; max-width: 1160px; margin: 0 auto; width: 100%; padding: 36px 28px;
   }
 
+  /* Page header (matches Settings) */
+  .page-header { grid-column: 1 / -1; }
+  .page-header h1 { font-family: var(--font-head); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: var(--muted); }
+
   /* Panels */
   .panel {
     background: rgba(30,28,28,0.62); border: 1px solid var(--border);
@@ -649,6 +654,11 @@
   </nav>
 
   <div class="main">
+
+    <div class="page-header">
+      <h1>Activity Setup</h1>
+      <p>Create and manage the activities you track, from categories and colors to weekly goals</p>
+    </div>
 
     <!-- LEFT: form -->
     <div class="panel">
