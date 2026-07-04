@@ -60,8 +60,9 @@ The app is built for a narrow initial audience: structured, accountability-drive
 | Auth Methods | Email/password, Google OAuth, Apple OAuth |
 | Database | PostgreSQL via Supabase |
 | Theming | CSS custom properties, light/dark with localStorage persistence |
-| Hosting (live) | GitHub Pages |
-| Hosting (dev) | Local static server (`127.0.0.1:8080`) |
+| Hosting (production) | GitHub Pages, deploys from `main` |
+| Hosting (staging) | Cloudflare Pages, deploys from `dev` (`cease-io-app.pages.dev`) |
+| Hosting (local) | Local static server (`127.0.0.1:8080`) |
 | Version Control | Git |
 
 No build tools, no bundler, no framework. Intentionally kept simple so the focus stays on the product and data model rather than infrastructure. Every page is a standalone HTML file that loads the Supabase JS SDK from a CDN.
@@ -86,7 +87,8 @@ cease-io/
 ├── email_confirm.html      # Supabase email template (confirm signup)
 ├── email_reset.html        # Supabase email template (password reset)
 │
-└── README.md
+├── README.md
+└── CONTRIBUTING.md         # Branch, PR, and release workflow
 ```
 
 All application pages are implemented. `email_confirm.html` and `email_reset.html` are custom Supabase email templates, not routes in the app.
@@ -366,6 +368,8 @@ Forgot Password
                     └── redirect to login.html
 ```
 
+All `redirectTo` targets above are built from a dynamic `BASE_URL` (resolved from the current page URL), so the same flows work on production, staging, branch previews, and localhost without code changes.
+
 ---
 
 ## Data Model
@@ -445,8 +449,9 @@ Cease.io ships with a light and a dark theme. The theme is toggled in Settings, 
 
 ```bash
 # Clone the repo
-git clone https://github.com/yourhandle/cease-io.git
-cd cease-io
+git clone https://github.com/Dariuscooly/cease-io-app.git
+cd cease-io-app
+git checkout dev
 
 # Serve locally
 npx live-server --port=8080
@@ -474,8 +479,8 @@ In **Authentication, Sign In / Providers**:
 - Enable Google and/or Apple if using OAuth
 
 In **Authentication, URL Configuration**:
-- Site URL: your live URL (and `http://127.0.0.1:8080/` for local dev)
-- Redirect URLs: the deployed `login.html` and `reset-password.html`, plus the local equivalents
+- Site URL: the production URL (`https://dariuscooly.github.io/cease-io-app`). This is the fallback when a redirect target is not on the allow list.
+- Redirect URLs: wildcard entries covering every environment: `https://dariuscooly.github.io/cease-io-app/**`, `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
 
 ### 3. Database Tables
 
@@ -537,9 +542,16 @@ const _supabase = createClient(
 
 ## Deployment
 
-The app is a set of static files and is served from **GitHub Pages**. To deploy, push to the configured Pages branch and let Pages publish the site.
+The app is a set of static files served from two environments:
 
-Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. When deploying, make sure the Supabase **Site URL** and **Redirect URLs** include the live GitHub Pages origin so email confirmation, OAuth, and password reset redirect correctly.
+| Environment | URL | Source | Updates when |
+|---|---|---|---|
+| Production | `https://dariuscooly.github.io/cease-io-app/` | GitHub Pages, `main` branch | A release PR from `dev` is merged into `main` |
+| Staging | `https://cease-io-app.pages.dev/` | Cloudflare Pages, `dev` branch | Anything is merged into `dev` |
+
+Cloudflare also creates a preview URL for every pushed branch (`<branch-alias>.cease-io-app.pages.dev`), so work can be checked on real devices before it ever reaches `dev`.
+
+Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. Auth redirects are built from a dynamic `BASE_URL`, and every environment URL is registered in the Supabase **URL Configuration** allow list, so email confirmation, OAuth, and password reset work in all environments. See `CONTRIBUTING.md` for the full branch and release workflow.
 
 ---
 
@@ -565,6 +577,9 @@ Because every page is plain HTML/CSS/JS with no build step, the deployed files a
 - [x] Light/dark theme with persistence
 - [x] Mobile bottom tab bar navigation
 - [x] Past-day backfill: day navigator to log or edit any earlier day
+- [x] Shared page header on Today, Weekly, and Activity Setup (matches Settings)
+- [x] Staging environment on Cloudflare Pages with per-branch preview URLs
+- [x] Environment-aware auth redirects (dynamic `BASE_URL` for production, staging, and localhost)
 
 ### V1 (next)
 - [ ] Gamification layer: weekly score (0 to 100), Gold/Silver/Bronze week
@@ -621,7 +636,7 @@ Side-by-side view of the same week across multiple years: how does week 12 of 20
 
 ## Contributing
 
-This is a private alpha project. For feedback or bugs, contact the development team directly.
+This is a private alpha project. The branch structure, PR workflow, and release process are documented in [CONTRIBUTING.md](CONTRIBUTING.md). For feedback or bugs, contact the development team directly.
 
 ---
 
