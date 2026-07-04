@@ -10,6 +10,7 @@ Welcome. This document explains how we work in this repository so everyone can b
 2. Branch off `dev` for every change: `feature/short-description`.
 3. Push your branch and open a pull request **into `dev`**.
 4. Releases happen separately: a pull request **from `dev` into `main`** is the only thing that updates the live site.
+5. `dev` is always visible on staging: `https://cease-io-app.pages.dev/`. Check your work there before releasing.
 
 ---
 
@@ -18,7 +19,8 @@ Welcome. This document explains how we work in this repository so everyone can b
 Cease.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN.
 
 - Repo: `github.com/Dariuscooly/cease-io-app`
-- Live site: `https://dariuscooly.github.io/cease-io-app/` (served by GitHub Pages from the `main` branch)
+- Live site (production): `https://dariuscooly.github.io/cease-io-app/` (served by GitHub Pages from the `main` branch)
+- Staging: `https://cease-io-app.pages.dev/` (served by Cloudflare Pages from the `dev` branch, redeploys automatically on every merge into `dev`)
 
 Because there is no build step, the deployed files are identical to the source. What lands on `main` is exactly what goes live.
 
@@ -29,8 +31,8 @@ Because there is no build step, the deployed files are identical to the source. 
 | Branch | Purpose | Rule |
 |---|---|---|
 | `main` | Production. GitHub Pages deploys from here, so anything merged goes to the live site. | Protected. No direct pushes. Changes arrive only by pull request. |
-| `dev` | Integration branch and the repo's default branch. All feature branches start here and merge back here. | Protected. No direct pushes. Changes arrive only by pull request. |
-| `feature/*` | Where all actual work happens. One branch per change, branched off `dev`. | Push freely, then open a PR into `dev`. |
+| `dev` | Integration branch and the repo's default branch. All feature branches start here and merge back here. Cloudflare Pages serves this branch at the staging URL. | Protected. No direct pushes. Changes arrive only by pull request. |
+| `feature/*` | Where all actual work happens. One branch per change, branched off `dev`. Every pushed branch gets its own Cloudflare preview URL. | Push freely, then open a PR into `dev`. |
 
 ### Branch protection (what is enforced)
 
@@ -83,7 +85,7 @@ The push prints a link to open a pull request. Open it, and make sure the base b
 
 ### 6. Review and merge
 
-Get the PR reviewed, then merge it into `dev`. Your work is now part of the shared integration branch. Delete the feature branch after merging to keep things tidy.
+Get the PR reviewed, then merge it into `dev`. Your work is now part of the shared integration branch, and Cloudflare redeploys the staging site from `dev` within about a minute. Delete the feature branch after merging to keep things tidy.
 
 ---
 
@@ -127,11 +129,27 @@ Reads from daily_entries, no schema change.
 
 ---
 
+## Staging and previews
+
+The `dev` branch and every feature branch are continuously deployed by Cloudflare Pages:
+
+- **Staging:** `https://cease-io-app.pages.dev/` always serves the latest `dev`. Use it to test merged work on real devices (phone and desktop) before releasing.
+- **Branch previews:** every pushed branch gets its own URL at `<branch-alias>.cease-io-app.pages.dev`, where the alias is the branch name lowercased with non-alphanumeric characters turned into hyphens (for example, `fix/dynamic-base-url` becomes `fix-dynamic-base-url.cease-io-app.pages.dev`).
+
+Two rules when testing on staging or previews:
+
+1. Staging talks to the **same production Supabase project** as the live site. Use a throwaway test account, not your real one, so test entries do not pollute real data.
+2. If auth misbehaves on a staging or preview URL, check that the URL is covered by the allow list in Supabase Authentication > URL Configuration (see the Supabase section below).
+
+Production is untouched by any of this. Only a merge into `main` changes the live site.
+
+---
+
 ## Releasing to production
 
 The live site only changes when work on `dev` is promoted to `main`.
 
-1. Make sure `dev` is stable and everything you want to ship is merged into it.
+1. Make sure `dev` is stable, everything you want to ship is merged into it, and it has been checked on the staging URL.
 2. Open a pull request **from `dev` into `main`**.
 3. Review and merge it. GitHub Pages redeploys automatically from `main`.
 4. Tag the release so you can always return to a known-good point:
@@ -139,8 +157,8 @@ The live site only changes when work on `dev` is promoted to `main`.
 ```bash
 git checkout main
 git pull origin main
-git tag -a v0.2.0 -m "Short release note"
-git push origin v0.2.0
+git tag -a v0.2-alpha -m "Short release note"
+git push origin v0.2-alpha
 ```
 
 That merge into `main` is the single moment the deployed site changes. Nothing you do on `dev` or a feature branch affects visitors until then.
@@ -164,7 +182,7 @@ npx live-server --port=8080
 
 Then open `http://127.0.0.1:8080/login.html`.
 
-Since Pages only deploys `main`, there is no live preview URL for `dev` or feature branches. Preview your own work by running it locally.
+Local serving is the fastest way to iterate. For a hosted preview, `dev` and every pushed branch are also deployed automatically by Cloudflare Pages (see Staging and previews above).
 
 ### Supabase
 
@@ -178,7 +196,15 @@ const _supabase = createClient(
 );
 ```
 
-If you are setting up your own Supabase project for local testing, add your local and deployed URLs to Authentication > URL Configuration (Site URL and Redirect URLs) so email confirmation, OAuth, and password reset redirect correctly. All tables use row level security, so keep policies scoped to `auth.uid() = user_id`.
+Auth redirects (OAuth, password reset, email confirmation) are built from a `BASE_URL` constant that resolves from the current page:
+
+```js
+const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, '');
+```
+
+This makes the same code work on GitHub Pages (which serves the site under the `/cease-io-app/` subpath), on Cloudflare staging and previews (served at the root), and on localhost. Never hardcode an origin or path into a redirect. Build it from `BASE_URL`.
+
+For a redirect target to work, it must match the allow list in Supabase Authentication > URL Configuration. The list currently covers production (`https://dariuscooly.github.io/cease-io-app/**`), staging and branch previews (`https://cease-io-app.pages.dev/**` and `https://*.cease-io-app.pages.dev/**`), and local dev (`http://localhost:8080/**` and `http://127.0.0.1:8080/**`). If you serve on a different port, add it there first. All tables use row level security, so keep policies scoped to `auth.uid() = user_id`.
 
 ---
 
@@ -189,6 +215,9 @@ Your changed files are not saved in the repo folder on disk yet. If you download
 
 **A push to `main` or `dev` is rejected.**
 That is the branch protection working. Do not force it. Create a feature branch off `dev`, push that, and open a pull request instead.
+
+**Google login or a password reset lands on the wrong site.**
+The redirect target was either hardcoded or missing from the Supabase allow list. Make sure the page builds its redirect from `BASE_URL`, and that the URL you are testing on is covered in Authentication > URL Configuration.
 
 **A comment got treated as a branch name (for example `fatal: couldn't find remote ref #`).**
 Do not paste inline `#` comments into the terminal. Paste only the actual commands.
