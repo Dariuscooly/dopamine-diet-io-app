@@ -862,5 +862,24 @@
 
   document.querySelectorAll('.stat-item, .feature-card').forEach(el => observer.observe(el));
 </script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // Landing page session check: if someone is already signed in, send them into the app.
+  // Also consumes OAuth tokens that land here whenever a redirect falls back to the Site URL,
+  // so a stray callback turns into a normal login instead of a dead end.
+  (function () {
+    const { createClient } = supabase;
+    const _supabase = createClient(
+      'https://zfdxwqwzhzgcdorppcsi.supabase.co',
+      'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-'
+    );
+    const goApp = () => window.location.replace('today.html');
+    _supabase.auth.getSession().then(({ data: { session } }) => { if (session) goApp(); });
+    _supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) goApp();
+    });
+  })();
+</script>
 </body>
 </html>
