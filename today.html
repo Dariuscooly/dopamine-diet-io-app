@@ -920,6 +920,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   async function setViewDate(iso) {
     if (!iso) return;
     if (iso > todayStr) iso = todayStr;   // string compare is valid for YYYY-MM-DD
+    await flushPendingSave();             // save the old day's pending edits before leaving it
     viewDate = iso;
     refreshDayUI();
     resetEntryState();
@@ -1130,11 +1131,24 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   function autoSave() {
     clearTimeout(autoSaveTimer);
     $('autosaveLabel').textContent = 'Saving…';
+    const forDate = viewDate;   // the day this pending save belongs to
     autoSaveTimer = setTimeout(async () => {
+      autoSaveTimer = null;
+      if (forDate !== viewDate) return;   // day changed while pending; flush already handled it
       await persistEntry(false);
       $('autosaveLabel').textContent = 'Saved just now';
       setTimeout(() => { $('autosaveLabel').textContent = 'Changes auto-save as you log'; }, 2500);
     }, 1200);
+  }
+
+  // Persist any pending debounced edits for the current day right now.
+  // Called before switching days so typed hours are never lost or written to the wrong date.
+  async function flushPendingSave() {
+    if (!autoSaveTimer) return;
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+    await persistEntry(false);
+    $('autosaveLabel').textContent = 'Changes auto-save as you log';
   }
 
   /* ── Manual save ── */
@@ -1156,14 +1170,14 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       total_hrs:      Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0),
     };
 
-    let error;
-    if (todayEntryId) {
-      ({ error } = await _supabase.from('daily_entries').update(payload).eq('id', todayEntryId));
-    } else {
-      const { data, error: e } = await _supabase.from('daily_entries').insert(payload).select().single();
-      error = e;
-      if (data) todayEntryId = data.id;
-    }
+    // Upsert on (user_id, entry_date): idempotent, and immune to the
+    // insert/update race when two saves overlap on a day's first write
+    const { data, error } = await _supabase
+      .from('daily_entries')
+      .upsert(payload, { onConflict: 'user_id,entry_date' })
+      .select()
+      .single();
+    if (data) todayEntryId = data.id;
 
     if (error) {
       if (error.code === '42P01') {
