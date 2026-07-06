@@ -282,7 +282,7 @@
 
   /* ── Main grid ── */
   .main {
-    flex: 1; display: grid; grid-template-columns: 1fr 340px;
+    flex: 1; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr;
     gap: 24px; max-width: 1140px; margin: 0 auto; width: 100%; padding: 32px 28px;
   }
 
@@ -482,7 +482,7 @@
 
   /* ── Mobile ── */
   @media (max-width: 767px) {
-    .main { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 16px; }
+    .main { grid-template-columns: 1fr; grid-template-rows: none; padding: 16px 16px 40px; gap: 16px; }
     .topnav { padding: 14px 16px; }
     .nav-links { display: none; }
     .nav-right .nav-link, .nav-right button { display: none; }
