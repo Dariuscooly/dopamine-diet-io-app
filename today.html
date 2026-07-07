@@ -282,9 +282,14 @@
 
   /* ── Main grid ── */
   .main {
-    flex: 1; display: grid; grid-template-columns: 1fr 340px;
+    flex: 1; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr;
     gap: 24px; max-width: 1140px; margin: 0 auto; width: 100%; padding: 32px 28px;
   }
+
+  /* ── Page header (matches Settings) ── */
+  .page-header { grid-column: 1 / -1; }
+  .page-header h1 { font-family: var(--font-head); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: var(--muted); }
 
   /* ── Panels ── */
   .panel {
@@ -477,7 +482,7 @@
 
   /* ── Mobile ── */
   @media (max-width: 767px) {
-    .main { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 16px; }
+    .main { grid-template-columns: 1fr; grid-template-rows: none; padding: 16px 16px 40px; gap: 16px; }
     .topnav { padding: 14px 16px; }
     .nav-links { display: none; }
     .nav-right .nav-link, .nav-right button { display: none; }
@@ -714,6 +719,11 @@
   <!-- Main -->
   <div class="main">
 
+    <div class="page-header">
+      <h1>Today</h1>
+      <p>Log hours for each activity and keep every day accounted for</p>
+    </div>
+
     <!-- LEFT: Log form -->
     <div class="panel">
       <div class="panel-title">Daily Time Entry</div>
@@ -813,7 +823,7 @@
 </div>
 
 <script>
-const BASE_URL = window.location.origin + '/cease-io-app';
+const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); // resolves correctly on GitHub Pages, pages.dev previews, and localhost
   /* ── Config ── */
   const CAT_COLORS = {
     Spiritual: 'var(--cat-spiritual)',
@@ -910,6 +920,7 @@ const BASE_URL = window.location.origin + '/cease-io-app';
   async function setViewDate(iso) {
     if (!iso) return;
     if (iso > todayStr) iso = todayStr;   // string compare is valid for YYYY-MM-DD
+    await flushPendingSave();             // save the old day's pending edits before leaving it
     viewDate = iso;
     refreshDayUI();
     resetEntryState();
@@ -1120,11 +1131,24 @@ const BASE_URL = window.location.origin + '/cease-io-app';
   function autoSave() {
     clearTimeout(autoSaveTimer);
     $('autosaveLabel').textContent = 'Saving…';
+    const forDate = viewDate;   // the day this pending save belongs to
     autoSaveTimer = setTimeout(async () => {
+      autoSaveTimer = null;
+      if (forDate !== viewDate) return;   // day changed while pending; flush already handled it
       await persistEntry(false);
       $('autosaveLabel').textContent = 'Saved just now';
       setTimeout(() => { $('autosaveLabel').textContent = 'Changes auto-save as you log'; }, 2500);
     }, 1200);
+  }
+
+  // Persist any pending debounced edits for the current day right now.
+  // Called before switching days so typed hours are never lost or written to the wrong date.
+  async function flushPendingSave() {
+    if (!autoSaveTimer) return;
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+    await persistEntry(false);
+    $('autosaveLabel').textContent = 'Changes auto-save as you log';
   }
 
   /* ── Manual save ── */
@@ -1146,14 +1170,14 @@ const BASE_URL = window.location.origin + '/cease-io-app';
       total_hrs:      Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0),
     };
 
-    let error;
-    if (todayEntryId) {
-      ({ error } = await _supabase.from('daily_entries').update(payload).eq('id', todayEntryId));
-    } else {
-      const { data, error: e } = await _supabase.from('daily_entries').insert(payload).select().single();
-      error = e;
-      if (data) todayEntryId = data.id;
-    }
+    // Upsert on (user_id, entry_date): idempotent, and immune to the
+    // insert/update race when two saves overlap on a day's first write
+    const { data, error } = await _supabase
+      .from('daily_entries')
+      .upsert(payload, { onConflict: 'user_id,entry_date' })
+      .select()
+      .single();
+    if (data) todayEntryId = data.id;
 
     if (error) {
       if (error.code === '42P01') {

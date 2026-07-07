@@ -229,7 +229,6 @@
   }
   .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
   .nav-link.active { color: var(--green-acc); background: rgba(46,204,113,0.08); }
-  .topnav-title { font-family: var(--font-head); font-size: 13px; font-weight: 700; color: var(--label); letter-spacing: 0.04em; }
   .topnav-actions { display: flex; align-items: center; gap: 8px; }
   .btn-nav {
     height: 32px; padding: 0 14px; border-radius: 8px;
@@ -243,9 +242,14 @@
   .btn-nav.primary:hover { background: rgba(46,204,113,0.1); border-color: var(--green-acc); }
 
   .main {
-    flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr;
     gap: 28px; max-width: 1160px; margin: 0 auto; width: 100%; padding: 36px 28px;
   }
+
+  /* Page header (matches Settings) */
+  .page-header { grid-column: 1 / -1; }
+  .page-header h1 { font-family: var(--font-head); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: var(--muted); }
 
   /* Panels */
   .panel {
@@ -424,9 +428,8 @@
   .toast.info    { border-color: rgba(46,204,113,0.3); }
 
   @media (max-width: 767px) {
-    .main { grid-template-columns: 1fr; padding: 20px 16px 40px; gap: 20px; }
+    .main { grid-template-columns: 1fr; grid-template-rows: none; padding: 20px 16px 40px; gap: 20px; }
     .topnav { padding: 14px 18px; }
-    .topnav-title { display: none; }
     .nav-links { display: none !important; }
     #backTodayBtn { display: none !important; }
     .panel { padding: 22px 18px; }
@@ -638,7 +641,6 @@
         <a class="nav-link" href="settings.html">Settings</a>
       </div>
     </div>
-    <span class="topnav-title" id="navTitle">Activity Setup</span>
     <div class="topnav-actions">
       <a href="today.html" class="nav-link" id="backTodayBtn">← Today</a>
       <button class="btn-nav" onclick="signOut()" style="color:rgba(231,76,60,0.7);border-color:rgba(231,76,60,0.3);">Sign out</button>
@@ -649,6 +651,11 @@
   </nav>
 
   <div class="main">
+
+    <div class="page-header">
+      <h1>Activity Setup</h1>
+      <p>Create and manage the activities you track, from categories and colors to weekly goals</p>
+    </div>
 
     <!-- LEFT: form -->
     <div class="panel">
@@ -807,7 +814,7 @@
 </div>
 
 <script>
-  const BASE_URL = window.location.origin + '/cease-io-app';
+  const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); // resolves correctly on GitHub Pages, pages.dev previews, and localhost
   const CAT_COLORS = {
     Spiritual: 'var(--cat-spiritual)',
     Physical:  'var(--cat-physical)',
@@ -843,7 +850,6 @@
     const backBtn  = $('backTodayBtn');
     const contBtn  = $('continueBtn');
     const fullNav  = $('fullNav');
-    const navTitle = $('navTitle');
     if (activities.length === 0) {
       if (backBtn) backBtn.style.display = 'none';
       if (contBtn) contBtn.style.display = 'inline-flex';
@@ -851,7 +857,6 @@
       if (backBtn) backBtn.style.display = 'inline-flex';
       if (contBtn) contBtn.style.display = 'none';
       if (fullNav)  { fullNav.style.display = 'flex'; }
-      if (navTitle) navTitle.textContent = 'Manage Activities';
     }
   }
 

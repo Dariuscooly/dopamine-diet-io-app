@@ -284,7 +284,7 @@
   .field-icon {
     position: absolute;
     left: 14px;
-    top: 50%;
+    top: 25px;
     transform: translateY(-50%);
     width: 18px;
     height: 18px;
@@ -1128,7 +1128,7 @@
 </div>
 
 <script>
-  const BASE_URL = window.location.origin + '/cease-io-app';
+  const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); // resolves correctly on GitHub Pages, pages.dev previews, and localhost
   /* ── Utility ── */
   const $ = id => document.getElementById(id);
   let toastTimer;

@@ -229,7 +229,7 @@
   .field-wrap { position: relative; display: flex; flex-direction: column; }
 
   .field-icon {
-    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    position: absolute; left: 14px; top: 25px; transform: translateY(-50%);
     width: 18px; height: 18px; color: var(--muted);
     pointer-events: none; transition: color var(--transition);
     display: flex; align-items: center; justify-content: center;
@@ -250,7 +250,7 @@
   .field-wrap input.valid { border-color: rgba(46,204,113,0.5); }
 
   .toggle-pw {
-    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    position: absolute; right: 14px; top: 25px; transform: translateY(-50%);
     background: none; border: none; cursor: pointer; color: var(--muted);
     padding: 0; display: flex; align-items: center; justify-content: center;
     transition: color var(--transition);
@@ -760,7 +760,7 @@
 </div>
 
 <script>
-const BASE_URL = window.location.origin + '/cease-io-app';
+const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); // resolves correctly on GitHub Pages, pages.dev previews, and localhost
   const $ = id => document.getElementById(id);
   let toastTimer;
 

@@ -687,7 +687,10 @@
   }
   function pct(n) { return (Math.round(n * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
   function parseDate(s) { return new Date(s + 'T12:00:00'); }
-  function ymd(d) { return d.toISOString().split('T')[0]; }
+  function ymd(d) {
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;   // local date, not UTC (toISOString shifts dates for evening users west of GMT)
+  }
   function weekStartMonday(d) {
     const x = new Date(d); const day = (x.getDay() + 6) % 7;
     x.setDate(x.getDate() - day); x.setHours(0,0,0,0); return x;

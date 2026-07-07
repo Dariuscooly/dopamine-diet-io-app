@@ -39,7 +39,8 @@
     .pills-wrap { display: block !important; }
     .pill-cell  { display: block !important; padding: 3px 0 !important; }
     .pill       { display: inline-block !important; }
-    .cta-btn    { max-width: 100% !important; width: 100% !important; display: block !important; box-sizing: border-box !important; }
+    .cta-btn    { max-width: 100% !important; width: 100% !important; display: block !important; box-sizing: border-box !important; text-align: center !important; }
+    .cta-table  { width: 100% !important; }
     h1          { font-size: 26px !important; }
   }
 </style>
@@ -181,12 +182,12 @@
           width="100%" style="margin-bottom:32px;">
         <tr>
           <td align="center" style="padding:0 16px;">
-            <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center">
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" class="cta-table" width="auto">
             <tr>
               <td bgcolor="#000000"
                 style="border-radius:13px;background-color:#000000;
                        border:1.5px solid #2ecc71;">
-                <a href="{{ .ConfirmationURL }}"
+                <a href="{{ .ConfirmationURL }}" class="cta-btn"
                   style="display:inline-block;padding:16px 40px;
                          background-color:#000000;background:#000000;
                          color:#2ecc71 !important;font-family:Georgia,serif;
@@ -223,7 +224,7 @@
     <!-- ══ FOOTER ══ -->
     <tr>
       <td align="center" class="footer-bg footer-pad"
-        style="padding:24px 40px;background-color:#0d0d1a;" class="footer-pad" style="padding:24px 40px;background-color:#0d0d1a;
+        style="padding:24px 40px;background-color:#0d0d1a;
                border-top:1px solid rgba(255,255,255,0.06);">
         <p class="footer-text"
           style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;
