@@ -72,7 +72,7 @@ No build tools, no bundler, no framework. Intentionally kept simple so the focus
 ## Project Structure
 
 ```
-cease-io-app/
+dopamine-diet-io-app/
 │
 ├── index.html              # Landing / splash page
 ├── login.html              # Login + forgot password
@@ -449,8 +449,8 @@ dopaminediet.io ships with a light and a dark theme. The theme is toggled in Set
 
 ```bash
 # Clone the repo
-git clone https://github.com/Dariuscooly/cease-io-app.git
-cd cease-io-app
+git clone https://github.com/Dariuscooly/dopamine-diet-io-app.git
+cd dopamine-diet-io-app
 git checkout dev
 
 # Serve locally
@@ -480,7 +480,7 @@ In **Authentication, Sign In / Providers**:
 
 In **Authentication, URL Configuration**:
 - Site URL: the production URL (`https://dopaminediet.io`). This is the fallback when a redirect target is not on the allow list.
-- Redirect URLs: wildcard entries covering every environment: `https://dopaminediet.io/**`, `https://www.dopaminediet.io/**`, `https://dariuscooly.github.io/cease-io-app/**` (legacy address, redirects to the new domain), `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
+- Redirect URLs: wildcard entries covering every environment: `https://dopaminediet.io/**`, `https://www.dopaminediet.io/**`, `https://dariuscooly.github.io/cease-io-app/**` (legacy address from before the domain and repo rename), `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
 
 ### 3. Database Tables
 
@@ -553,7 +553,7 @@ Cloudflare also creates a preview URL for every pushed branch (`<branch-alias>.c
 
 Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. Auth redirects are built from a dynamic `BASE_URL`, and every environment URL is registered in the Supabase **URL Configuration** allow list, so email confirmation, OAuth, and password reset work in all environments. See `CONTRIBUTING.md` for the full branch and release workflow.
 
-The repository and the staging project keep the original `cease-io-app` name; they predate the rename to dopaminediet.io and work unchanged.
+The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.dev`); it predates the rename to dopaminediet.io. The repository was renamed to `dopamine-diet-io-app`, and GitHub redirects the old repository URL and git remotes.
 
 ---
 
