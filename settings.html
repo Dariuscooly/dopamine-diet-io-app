@@ -4,7 +4,7 @@
 <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}try{a(localStorage.getItem('cease_theme'));}catch(e){}try{window.addEventListener('storage',function(e){if(e.key==='cease_theme')a(e.newValue);});}catch(e){}})();</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Settings — Cease.io</title>
+<title>Settings — dopaminediet.io</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -196,7 +196,7 @@
   .page { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
   .topnav { display: flex; align-items: center; justify-content: space-between; padding: 16px 28px; border-bottom: 1px solid var(--border); background: rgba(26,26,26,0.8); backdrop-filter: blur(16px); position: sticky; top: 0; z-index: 50; }
   .nav-left { display: flex; align-items: center; gap: 20px; }
-  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); }
+  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); text-decoration: none; }
   .nav-links { display: flex; gap: 4px; }
   .nav-link { height: 32px; padding: 0 12px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-family: var(--font-body); font-size: 13px; font-weight: 500; cursor: pointer; transition: color var(--transition), background var(--transition); text-decoration: none; display: flex; align-items: center; }
   .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
@@ -526,7 +526,7 @@
 
   <nav class="topnav">
     <div class="nav-left">
-      <span class="topnav-brand">Cease.io</span>
+      <a class="topnav-brand" href="index.html">dopaminediet.io</a>
       <div class="nav-links">
         <a class="nav-link" href="today.html">Today</a>
         <a class="nav-link" href="weekly.html">Weekly</a>
@@ -974,7 +974,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const csv  = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a'); a.href = url; a.download = 'cease-io-all-data.csv'; a.click();
+    const a    = document.createElement('a'); a.href = url; a.download = 'dopaminediet-all-data.csv'; a.click();
     URL.revokeObjectURL(url);
     showToast('Exported to CSV!', 'success');
   }
@@ -988,7 +988,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const actMap = {};
     (acts || []).forEach(a => { actMap[a.id] = a.name; });
 
-    const lines = [`Cease.io — Full Export`, `User: ${userEmail}`, `Exported: ${new Date().toLocaleDateString()}`, ''];
+    const lines = [`dopaminediet.io — Full Export`, `User: ${userEmail}`, `Exported: ${new Date().toLocaleDateString()}`, ''];
     (entries || []).forEach(entry => {
       lines.push(`── ${entry.entry_date} (${entry.total_hrs}h total) ──`);
       Object.entries(entry.activity_hours || {}).forEach(([id, h]) => {
@@ -1000,7 +1000,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a'); a.href = url; a.download = 'cease-io-all-data.txt'; a.click();
+    const a    = document.createElement('a'); a.href = url; a.download = 'dopaminediet-all-data.txt'; a.click();
     URL.revokeObjectURL(url);
     showToast('Exported to text!', 'success');
   }
