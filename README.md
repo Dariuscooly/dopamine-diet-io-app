@@ -1,4 +1,4 @@
-# Cease.io
+# dopaminediet.io
 
 > **Track time. Own your progress.**
 > A timesheet-based habit tracker that gamifies how hours are invested, not just whether a habit was completed.
@@ -8,7 +8,7 @@
 ## Table of Contents
 
 - [Overview](#overview)
-- [Why Cease.io](#why-ceaseio)
+- [Why dopaminediet.io](#why-dopaminedietio)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Architecture](#architecture)
@@ -29,15 +29,15 @@
 
 ## Overview
 
-Cease.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. Cease.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and gamified over time.
+dopaminediet.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. dopaminediet.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and gamified over time.
 
 The app is built for a narrow initial audience: structured, accountability-driven individuals who already track time manually (in Excel, notes, etc.) and want a clean, mobile-friendly interface to replace that workflow.
 
 ---
 
-## Why Cease.io
+## Why dopaminediet.io
 
-| Other habit apps | Cease.io |
+| Other habit apps | dopaminediet.io |
 |---|---|
 | Track completion (done / not done) | Track time invested (hours) |
 | Daily streaks | Weekly summaries |
@@ -72,7 +72,7 @@ No build tools, no bundler, no framework. Intentionally kept simple so the focus
 ## Project Structure
 
 ```
-cease-io/
+cease-io-app/
 │
 ├── index.html              # Landing / splash page
 ├── login.html              # Login + forgot password
@@ -331,7 +331,7 @@ redirectAfterLogin()
 
 Every authenticated page shares the same navigation:
 
-- **Desktop:** a top nav bar with the Cease.io wordmark, links to Today / Weekly / Summary / Settings, and contextual actions (such as Export, Manage Activities, and Sign out).
+- **Desktop:** a top nav bar with the dopaminediet.io wordmark, links to Today / Weekly / Summary / Settings, and contextual actions (such as Export, Manage Activities, and Sign out).
 - **Mobile:** a fixed bottom tab bar with Today / Weekly / Summary / Settings, and a trimmed top bar. The active tab is highlighted in the brand green in both themes.
 
 ---
@@ -398,7 +398,7 @@ The overall weekly productivity target lives in `user_settings.weekly_goal_hrs` 
 
 ### Theme
 
-Cease.io ships with a light and a dark theme. The theme is toggled in Settings, stored in `localStorage` under the key `cease_theme`, and applied before the page paints to prevent a flash of the wrong theme. Dark is the default. Light styles are scoped under `html[data-theme="light"]`, and every color is a CSS custom property so both themes share one layout.
+dopaminediet.io ships with a light and a dark theme. The theme is toggled in Settings, stored in `localStorage` under the key `cease_theme`, and applied before the page paints to prevent a flash of the wrong theme. Dark is the default. Light styles are scoped under `html[data-theme="light"]`, and every color is a CSS custom property so both themes share one layout.
 
 ### Colors
 
@@ -479,8 +479,8 @@ In **Authentication, Sign In / Providers**:
 - Enable Google and/or Apple if using OAuth
 
 In **Authentication, URL Configuration**:
-- Site URL: the production URL (`https://dariuscooly.github.io/cease-io-app`). This is the fallback when a redirect target is not on the allow list.
-- Redirect URLs: wildcard entries covering every environment: `https://dariuscooly.github.io/cease-io-app/**`, `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
+- Site URL: the production URL (`https://dopaminediet.io`). This is the fallback when a redirect target is not on the allow list.
+- Redirect URLs: wildcard entries covering every environment: `https://dopaminediet.io/**`, `https://www.dopaminediet.io/**`, `https://dariuscooly.github.io/cease-io-app/**` (legacy address, redirects to the new domain), `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
 
 ### 3. Database Tables
 
@@ -546,12 +546,14 @@ The app is a set of static files served from two environments:
 
 | Environment | URL | Source | Updates when |
 |---|---|---|---|
-| Production | `https://dariuscooly.github.io/cease-io-app/` | GitHub Pages, `main` branch | A release PR from `dev` is merged into `main` |
+| Production | `https://dopaminediet.io/` | GitHub Pages (custom domain), `main` branch | A release PR from `dev` is merged into `main` |
 | Staging | `https://cease-io-app.pages.dev/` | Cloudflare Pages, `dev` branch | Anything is merged into `dev` |
 
 Cloudflare also creates a preview URL for every pushed branch (`<branch-alias>.cease-io-app.pages.dev`), so work can be checked on real devices before it ever reaches `dev`.
 
 Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. Auth redirects are built from a dynamic `BASE_URL`, and every environment URL is registered in the Supabase **URL Configuration** allow list, so email confirmation, OAuth, and password reset work in all environments. See `CONTRIBUTING.md` for the full branch and release workflow.
+
+The repository and the staging project keep the original `cease-io-app` name; they predate the rename to dopaminediet.io and work unchanged.
 
 ---
 
@@ -642,7 +644,7 @@ This is a private alpha project. The branch structure, PR workflow, and release 
 
 ## License
 
-Private, all rights reserved. Cease.io alpha.
+Private, all rights reserved. dopaminediet.io alpha.
 
 ---
 

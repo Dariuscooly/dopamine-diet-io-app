@@ -1,4 +1,4 @@
-# Contributing to Cease.io
+# Contributing to dopaminediet.io
 
 Welcome. This document explains how we work in this repository so everyone can build in parallel without breaking the live site. Read it before your first change. It is short on purpose.
 
@@ -16,11 +16,12 @@ Welcome. This document explains how we work in this repository so everyone can b
 
 ## Repository overview
 
-Cease.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN.
+dopaminediet.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN.
 
 - Repo: `github.com/Dariuscooly/cease-io-app`
-- Live site (production): `https://dariuscooly.github.io/cease-io-app/` (served by GitHub Pages from the `main` branch)
+- Live site (production): `https://dopaminediet.io/` (served by GitHub Pages from the `main` branch via custom domain; the old github.io address redirects here)
 - Staging: `https://cease-io-app.pages.dev/` (served by Cloudflare Pages from the `dev` branch, redeploys automatically on every merge into `dev`)
+- The repository and staging project keep the original `cease-io-app` name; they predate the rename to dopaminediet.io.
 
 Because there is no build step, the deployed files are identical to the source. What lands on `main` is exactly what goes live.
 
@@ -204,7 +205,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, '');
 
 This makes the same code work on GitHub Pages (which serves the site under the `/cease-io-app/` subpath), on Cloudflare staging and previews (served at the root), and on localhost. Never hardcode an origin or path into a redirect. Build it from `BASE_URL`.
 
-For a redirect target to work, it must match the allow list in Supabase Authentication > URL Configuration. The list currently covers production (`https://dariuscooly.github.io/cease-io-app/**`), staging and branch previews (`https://cease-io-app.pages.dev/**` and `https://*.cease-io-app.pages.dev/**`), and local dev (`http://localhost:8080/**` and `http://127.0.0.1:8080/**`). If you serve on a different port, add it there first. All tables use row level security, so keep policies scoped to `auth.uid() = user_id`.
+For a redirect target to work, it must match the allow list in Supabase Authentication > URL Configuration. The list currently covers production (`https://dopaminediet.io/**` and `https://www.dopaminediet.io/**`), the legacy GitHub Pages address (`https://dariuscooly.github.io/cease-io-app/**`), staging and branch previews (`https://cease-io-app.pages.dev/**` and `https://*.cease-io-app.pages.dev/**`), and local dev (`http://localhost:8080/**` and `http://127.0.0.1:8080/**`). If you serve on a different port, add it there first. All tables use row level security, so keep policies scoped to `auth.uid() = user_id`.
 
 ---
 

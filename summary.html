@@ -4,7 +4,7 @@
 <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}try{a(localStorage.getItem('cease_theme'));}catch(e){}try{window.addEventListener('storage',function(e){if(e.key==='cease_theme')a(e.newValue);});}catch(e){}})();</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Summary — Cease.io</title>
+<title>Summary — dopaminediet.io</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
@@ -152,7 +152,7 @@
     position: sticky; top: 0; z-index: 50;
   }
   .nav-left { display: flex; align-items: center; gap: 20px; }
-  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); }
+  .topnav-brand { font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green-acc); text-decoration: none; }
   .nav-links { display: flex; gap: 4px; }
   .nav-link {
     height: 32px; padding: 0 12px; border-radius: 8px; border: none;
@@ -586,7 +586,7 @@
   <!-- Nav -->
   <nav class="topnav">
     <div class="nav-left">
-      <span class="topnav-brand">Cease.io</span>
+      <a class="topnav-brand" href="index.html">dopaminediet.io</a>
       <div class="nav-links">
         <a class="nav-link" href="today.html">Today</a>
         <a class="nav-link" href="weekly.html">Weekly</a>
@@ -1190,7 +1190,7 @@
     const c = lastComputed;
     const label = scope === 'all' ? 'all-time' : scope;
     const rows = [];
-    rows.push(['Cease.io summary', label]);
+    rows.push(['dopaminediet.io summary', label]);
     rows.push([]);
     rows.push(['Activity', 'Category', 'Total Hours', '% of Total', 'Weekly Avg (h)']);
     c.actRows.forEach(r => rows.push([r.name, r.category, r.hours.toFixed(1), pct(r.pctTotal) + '%', r.weeklyAvg.toFixed(2)]));
@@ -1213,7 +1213,7 @@
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `cease-io-summary-${label}.csv`; a.click();
+    a.href = url; a.download = `dopaminediet-summary-${label}.csv`; a.click();
     URL.revokeObjectURL(url);
     showToast('Summary exported!', 'success');
   }
