@@ -4,7 +4,7 @@
 <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}try{a(localStorage.getItem('cease_theme'));}catch(e){}try{window.addEventListener('storage',function(e){if(e.key==='cease_theme')a(e.newValue);});}catch(e){}})();</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Cease.io — Track time. Own your progress.</title>
+<title>dopaminediet.io — Track time. Own your progress.</title>
 <meta name="description" content="A timesheet-based habit tracker that gamifies how your hours are invested — not just whether you showed up." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,6 +30,7 @@
   body {
     background: var(--bg);
     color: var(--text);
+    overflow-x: hidden;
     font-family: var(--font-body);
     min-height: 100vh;
     overflow-x: hidden;
@@ -317,7 +318,7 @@
 
   /* Scroll indicator */
   .scroll-hint {
-    position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: 40px; left: 0; right: 0; margin: 0 auto; width: max-content;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
     animation: fadeUp 0.7s 0.8s both;
@@ -481,6 +482,7 @@
   @media (max-width: 767px) {
     nav { padding: 16px 20px; }
     nav.scrolled { padding: 12px 20px; }
+    .btn-ghost, .btn-cta-sm { white-space: nowrap; }
     .hero { padding: 120px 20px 80px; }
     .hero-title { letter-spacing: -0.03em; }
     .stats-bar { flex-direction: column; }
@@ -493,6 +495,19 @@
     .cta-section { padding: 60px 20px 100px; }
     .cta-card { padding: 48px 28px; }
     footer { padding: 20px 20px; flex-direction: column; gap: 8px; text-align: center; }
+  }
+
+  /* Narrow phones (Z Fold cover screen, small iPhones): the wordmark is long,
+     so compact the whole nav; both actions stay since new visitors need Get started */
+  @media (max-width: 480px) {
+    nav { padding: 14px 14px; }
+    nav.scrolled { padding: 10px 14px; }
+    .nav-brand { font-size: 10px; letter-spacing: 0.08em; }
+    .nav-actions { gap: 6px; }
+    .btn-ghost, .btn-cta-sm { height: 32px; padding: 0 10px; font-size: 12px; }
+    .comparison { padding: 0 16px 72px; }
+    .compare-table th, .compare-table td { padding: 12px 10px; font-size: 12px; }
+    .compare-table th { overflow-wrap: anywhere; }
   }
 
   /* ════════════════════ LIGHT THEME ════════════════════
@@ -653,7 +668,7 @@
 </div>
 <!-- Nav -->
 <nav id="nav">
-  <a class="nav-brand" href="#">Cease.io</a>
+  <a class="nav-brand" href="#">dopaminediet.io</a>
   <div class="nav-actions">
     <a class="btn-ghost" href="login.html">Log in</a>
     <a class="btn-cta-sm" href="signup.html"><span>Get started</span></a>
@@ -672,7 +687,7 @@
     <span class="green">progress.</span>
   </h1>
   <p class="hero-sub">
-    Most habit apps track completion. Cease.io tracks investment — how many hours you put in each week, where your time actually goes, and how that compounds over a year.
+    Most habit apps track completion. dopaminediet.io tracks investment — how many hours you put in each week, where your time actually goes, and how that compounds over a year.
   </p>
   <div class="hero-actions">
     <a class="btn-hero-primary" href="signup.html">
@@ -773,7 +788,7 @@
       <tr>
         <th>Feature</th>
         <th>Other habit apps</th>
-        <th>Cease.io</th>
+        <th>dopaminediet.io</th>
       </tr>
     </thead>
     <tbody>
@@ -831,14 +846,14 @@
     </div>
     <div class="alpha-badge">
       <div class="alpha-dot"></div>
-      <span>Cease.io alpha · 1-3 users · Free</span>
+      <span>dopaminediet.io alpha · 1-3 users · Free</span>
     </div>
   </div>
 </section>
 
 <!-- Footer -->
 <footer>
-  <span class="footer-brand">Cease.io</span>
+  <span class="footer-brand">dopaminediet.io</span>
   <span class="footer-copy">Feed the Shooter LLC · Alpha</span>
 </footer>
 
@@ -869,6 +884,10 @@
   // Also consumes OAuth tokens that land here whenever a redirect falls back to the Site URL,
   // so a stray callback turns into a normal login instead of a dead end.
   (function () {
+    // Signed-in users can still view this landing page: skip the redirect when they
+    // arrive from inside the app (same-origin referrer) or with ?stay in the URL
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('stay') || document.referrer.startsWith(window.location.origin + '/')) return;
     const { createClient } = supabase;
     const _supabase = createClient(
       'https://zfdxwqwzhzgcdorppcsi.supabase.co',
