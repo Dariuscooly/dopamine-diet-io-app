@@ -30,6 +30,7 @@
   body {
     background: var(--bg);
     color: var(--text);
+    overflow-x: hidden;
     font-family: var(--font-body);
     min-height: 100vh;
     overflow-x: hidden;
@@ -317,7 +318,7 @@
 
   /* Scroll indicator */
   .scroll-hint {
-    position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: 40px; left: 0; right: 0; margin: 0 auto; width: max-content;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
     animation: fadeUp 0.7s 0.8s both;
@@ -497,12 +498,16 @@
   }
 
   /* Narrow phones (Z Fold cover screen, small iPhones): the wordmark is long,
-     so compact the nav and let the hero CTA carry signup */
+     so compact the whole nav; both actions stay since new visitors need Get started */
   @media (max-width: 480px) {
-    .nav-brand { font-size: 11px; letter-spacing: 0.1em; }
-    .nav-actions { gap: 8px; }
-    .btn-ghost { height: 34px; padding: 0 12px; font-size: 12px; }
-    nav .btn-cta-sm { display: none; }
+    nav { padding: 14px 14px; }
+    nav.scrolled { padding: 10px 14px; }
+    .nav-brand { font-size: 10px; letter-spacing: 0.08em; }
+    .nav-actions { gap: 6px; }
+    .btn-ghost, .btn-cta-sm { height: 32px; padding: 0 10px; font-size: 12px; }
+    .comparison { padding: 0 16px 72px; }
+    .compare-table th, .compare-table td { padding: 12px 10px; font-size: 12px; }
+    .compare-table th { overflow-wrap: anywhere; }
   }
 
   /* ════════════════════ LIGHT THEME ════════════════════
