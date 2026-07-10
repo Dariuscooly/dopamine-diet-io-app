@@ -1,4 +1,4 @@
-# dopaminediet.io
+# DopamineDiet.io
 
 > **Track time. Own your progress.**
 > A timesheet-based habit tracker that gamifies how hours are invested, not just whether a habit was completed.
@@ -8,7 +8,7 @@
 ## Table of Contents
 
 - [Overview](#overview)
-- [Why dopaminediet.io](#why-dopaminedietio)
+- [Why DopamineDiet.io](#why-dopaminedietio)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Architecture](#architecture)
@@ -29,15 +29,15 @@
 
 ## Overview
 
-dopaminediet.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. dopaminediet.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and gamified over time.
+DopamineDiet.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. DopamineDiet.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and gamified over time.
 
 The app is built for a narrow initial audience: structured, accountability-driven individuals who already track time manually (in Excel, notes, etc.) and want a clean, mobile-friendly interface to replace that workflow.
 
 ---
 
-## Why dopaminediet.io
+## Why DopamineDiet.io
 
-| Other habit apps | dopaminediet.io |
+| Other habit apps | DopamineDiet.io |
 |---|---|
 | Track completion (done / not done) | Track time invested (hours) |
 | Daily streaks | Weekly summaries |
@@ -331,7 +331,7 @@ redirectAfterLogin()
 
 Every authenticated page shares the same navigation:
 
-- **Desktop:** a top nav bar with the dopaminediet.io wordmark, links to Today / Weekly / Summary / Settings, and contextual actions (such as Export, Manage Activities, and Sign out).
+- **Desktop:** a top nav bar with the DopamineDiet.io wordmark, links to Today / Weekly / Summary / Settings, and contextual actions (such as Export, Manage Activities, and Sign out).
 - **Mobile:** a fixed bottom tab bar with Today / Weekly / Summary / Settings, and a trimmed top bar. The active tab is highlighted in the brand green in both themes.
 
 ---
@@ -398,7 +398,7 @@ The overall weekly productivity target lives in `user_settings.weekly_goal_hrs` 
 
 ### Theme
 
-dopaminediet.io ships with a light and a dark theme. The theme is toggled in Settings, stored in `localStorage` under the key `cease_theme`, and applied before the page paints to prevent a flash of the wrong theme. Dark is the default. Light styles are scoped under `html[data-theme="light"]`, and every color is a CSS custom property so both themes share one layout.
+DopamineDiet.io ships with a light and a dark theme. The theme is toggled in Settings, stored in `localStorage` under the key `cease_theme`, and applied before the page paints to prevent a flash of the wrong theme. Dark is the default. Light styles are scoped under `html[data-theme="light"]`, and every color is a CSS custom property so both themes share one layout.
 
 ### Colors
 
@@ -553,7 +553,7 @@ Cloudflare also creates a preview URL for every pushed branch (`<branch-alias>.c
 
 Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. Auth redirects are built from a dynamic `BASE_URL`, and every environment URL is registered in the Supabase **URL Configuration** allow list, so email confirmation, OAuth, and password reset work in all environments. See `CONTRIBUTING.md` for the full branch and release workflow.
 
-The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.dev`); it predates the rename to dopaminediet.io. The repository was renamed to `dopamine-diet-io-app`, and GitHub redirects the old repository URL and git remotes.
+The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.dev`); it predates the rename to DopamineDiet.io. The repository was renamed to `dopamine-diet-io-app`, and GitHub redirects the old repository URL and git remotes.
 
 ---
 
@@ -644,7 +644,7 @@ This is a private alpha project. The branch structure, PR workflow, and release 
 
 ## License
 
-Private, all rights reserved. dopaminediet.io alpha.
+Private, all rights reserved. DopamineDiet.io alpha.
 
 ---
 
