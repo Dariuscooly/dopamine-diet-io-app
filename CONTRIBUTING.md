@@ -1,4 +1,4 @@
-# Contributing to dopaminediet.io
+# Contributing to DopamineDiet.io
 
 Welcome. This document explains how we work in this repository so everyone can build in parallel without breaking the live site. Read it before your first change. It is short on purpose.
 
@@ -16,12 +16,12 @@ Welcome. This document explains how we work in this repository so everyone can b
 
 ## Repository overview
 
-dopaminediet.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN.
+DopamineDiet.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN.
 
 - Repo: `github.com/Dariuscooly/dopamine-diet-io-app` (renamed from `cease-io-app`; the old URL and git remotes redirect)
 - Live site (production): `https://dopaminediet.io/` (served by GitHub Pages from the `main` branch via custom domain; the old github.io address redirects here)
 - Staging: `https://cease-io-app.pages.dev/` (served by Cloudflare Pages from the `dev` branch, redeploys automatically on every merge into `dev`)
-- The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.dev`); it predates the rename to dopaminediet.io.
+- The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.dev`); it predates the rename to DopamineDiet.io.
 
 Because there is no build step, the deployed files are identical to the source. What lands on `main` is exactly what goes live.
 
@@ -86,7 +86,13 @@ The push prints a link to open a pull request. Open it, and make sure the base b
 
 ### 6. Review and merge
 
-Get the PR reviewed, then merge it into `dev`. Your work is now part of the shared integration branch, and Cloudflare redeploys the staging site from `dev` within about a minute. Delete the feature branch after merging to keep things tidy.
+Get the PR reviewed, then merge it into `dev`. Your work is now part of the shared integration branch, and Cloudflare redeploys the staging site from `dev` within about a minute. The repository deletes the remote branch automatically after the merge. Clean up the local copy once you are back on `dev`:
+
+```bash
+git checkout dev
+git pull origin dev
+git branch -d feature/short-description
+```
 
 ---
 
@@ -150,9 +156,16 @@ Production is untouched by any of this. Only a merge into `main` changes the liv
 
 The live site only changes when work on `dev` is promoted to `main`.
 
+Before opening the release PR, list exactly what will ship. If this prints nothing, there is nothing to release:
+
+```bash
+git fetch origin
+git log --oneline origin/main..origin/dev
+```
+
 1. Make sure `dev` is stable, everything you want to ship is merged into it, and it has been checked on the staging URL.
 2. Open a pull request **from `dev` into `main`**.
-3. Review and merge it. GitHub Pages redeploys automatically from `main`.
+3. Review and merge it using **Create a merge commit** (not squash). A merge commit keeps `main` containing exactly `dev`'s history, so every future release PR shows a clean diff. GitHub Pages redeploys automatically from `main` within a couple of minutes.
 4. Tag the release so you can always return to a known-good point:
 
 ```bash
@@ -163,6 +176,20 @@ git push origin v0.2-alpha
 ```
 
 That merge into `main` is the single moment the deployed site changes. Nothing you do on `dev` or a feature branch affects visitors until then.
+
+The `CNAME` file at the repo root binds GitHub Pages to `https://dopaminediet.io`. Do not edit or delete it casually: changing that file changes the production address.
+
+---
+
+## Email templates
+
+`email_confirm.html` and `email_reset.html` are the source of truth for the auth emails, but merging them deploys nothing. Supabase sends whatever is pasted into its dashboard. After any change to these files lands:
+
+1. Open the Supabase dashboard, then Authentication, then the email templates section.
+2. Paste the full contents of `email_confirm.html` into the Confirm signup template and save.
+3. Paste the full contents of `email_reset.html` into the Reset password template and save.
+
+Until that paste happens, users keep receiving the previous version.
 
 ---
 
@@ -223,6 +250,26 @@ The redirect target was either hardcoded or missing from the Supabase allow list
 **A comment got treated as a branch name (for example `fatal: couldn't find remote ref #`).**
 Do not paste inline `#` comments into the terminal. Paste only the actual commands.
 
+**A pasted block of commands kept running after one of them failed.**
+The shell runs each pasted line independently, so a `fatal:` in the middle does not stop the rest, and later commands execute against the wrong state. When a step can fail (branch creation, checkout, reset), paste commands one at a time.
+
+**`git reset --hard` did not clean a file, or the changes came back immediately.**
+An editor with that file open can re-save its buffer over the reset. Close the file's tab first (choose Revert if prompted), run the reset, then confirm with `git status`.
+
+**Work was accidentally committed to local `dev` instead of a feature branch.**
+Nothing is lost, and the protected remote never saw it. Save the commit onto a new branch, then rewind local `dev`:
+
+```bash
+git checkout -b feature/rescued-work
+git checkout dev
+git reset --hard origin/dev
+git checkout feature/rescued-work
+git push -u origin feature/rescued-work
+```
+
+**GitHub shows no "Compare & pull request" banner for a branch.**
+The banner only appears for pushes from the last few hours. Open the PR manually: Pull requests, then New pull request, set base to `dev`, and pick your branch in the compare dropdown.
+
 ---
 
 ## Project conventions
@@ -231,6 +278,8 @@ Do not paste inline `#` comments into the terminal. Paste only the actual comman
 - Match the existing design system (CSS custom properties, light and dark themes, Syne + DM Sans). See the README for tokens.
 - All Supabase tables use row level security. Never disable it.
 - No em dashes in code comments, commit messages, or documentation.
+- The product is written DopamineDiet.io in prose. Domains, URLs, and file paths stay lowercase (`dopaminediet.io`). The nav wordmark is typed lowercase in the HTML and uppercased by CSS.
+- localStorage keys keep their original `cease_` prefix (`cease_theme`, `cease_goal`, `cease_prefs_`, `cease_erase_intent_ts`). Renaming them silently wipes every user's saved preferences, so any change there is a deliberate migration, not a find and replace.
 
 ---
 
