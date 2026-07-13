@@ -234,6 +234,7 @@
     border-radius: 24px;
     padding: 44px 40px 36px;
     box-shadow: 0 32px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    overflow: hidden; isolation: isolate; /* iOS Safari renders the blurred backdrop square without this clip */
     animation: cardIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
   }
   @keyframes cardIn {
@@ -849,6 +850,13 @@
   html[data-theme="light"] .modal-card { box-shadow: 0 24px 80px rgba(17,26,43,0.22); }
   html[data-theme="light"] .modal-overlay { background: rgba(17,26,43,0.4); }
 
+  /* Below the split breakpoint the right-panel is only a wrapper around the card.
+     This must come AFTER the shared light rule above; equal specificity means
+     source order decides, and earlier placement is why the first fix lost. */
+  @media (max-width: 959px) {
+    html[data-theme="light"] .right-panel { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
+
   /* ── Nav / chrome ── */
   html[data-theme="light"] .topnav { background: rgba(255,255,255,0.86); border-color: var(--border); }
   html[data-theme="light"] nav { background: rgba(255,255,255,0); }
@@ -1132,6 +1140,17 @@
   /* ── Utility ── */
   const $ = id => document.getElementById(id);
   let toastTimer;
+
+  // Surface OAuth/provider errors that come back in the URL after a failed
+  // Google sign-up, instead of silently reloading the form.
+  window.addEventListener('DOMContentLoaded', () => {
+    const frag = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const qs = new URLSearchParams(window.location.search);
+    const desc = frag.get('error_description') || qs.get('error_description') || frag.get('error') || qs.get('error');
+    if (!desc) return;
+    showToast(desc.replace(/\+/g, ' '), 'error');
+    history.replaceState(null, '', window.location.pathname);
+  });
 
   function showToast(msg, type = 'error') {
     const t = $('toast');

@@ -213,6 +213,7 @@
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 24px; padding: 44px 40px 36px;
     box-shadow: 0 32px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    overflow: hidden; isolation: isolate; /* iOS Safari renders the blurred backdrop square without this clip */
     animation: cardIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
   }
   @keyframes cardIn { from { opacity: 0; transform: translateY(28px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -487,6 +488,13 @@
   }
   html[data-theme="light"] .modal-card { box-shadow: 0 24px 80px rgba(17,26,43,0.22); }
   html[data-theme="light"] .modal-overlay { background: rgba(17,26,43,0.4); }
+
+  /* Below the split breakpoint the right-panel is only a wrapper around the card.
+     This must come AFTER the shared light rule above; equal specificity means
+     source order decides, and earlier placement is why the first fix lost. */
+  @media (max-width: 959px) {
+    html[data-theme="light"] .right-panel { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
 
   /* ── Nav / chrome ── */
   html[data-theme="light"] .topnav { background: rgba(255,255,255,0.86); border-color: var(--border); }
@@ -783,6 +791,19 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     if (err) err.classList.remove('show');
   }
   function showBanner(id, show = true) { $(id).classList.toggle('show', show); }
+
+  // Surface OAuth/provider errors that come back in the URL after a failed
+  // Google sign-in. Without this the page reloads silently and the user
+  // has no idea the attempt was rejected.
+  (function () {
+    const frag = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const qs = new URLSearchParams(window.location.search);
+    const desc = frag.get('error_description') || qs.get('error_description') || frag.get('error') || qs.get('error');
+    if (!desc) return;
+    $('errorBannerText').textContent = desc.replace(/\+/g, ' ');
+    showBanner('errorBanner', true);
+    history.replaceState(null, '', window.location.pathname);
+  })();
 
   /* ── Smart redirect after login ── */
   async function redirectAfterLogin(userId) {
