@@ -928,7 +928,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     $('photoBtn').disabled = true;
     try {
       const blob = await squarePhoto(file);
-      const { error } = await _supabase.storage.from('avatars').upload(photoPath(), blob, { upsert: true, contentType: 'image/jpeg' });
+      const { error } = await _supabase.storage.from('avatars').upload(photoPath(), blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' });
       if (error) throw error;
       showPhoto(blob);
       showToast('Profile picture updated.', 'success');
