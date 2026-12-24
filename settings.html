@@ -508,6 +508,17 @@
   .theme-seg button.active { background: var(--green-acc); color: #ffffff; }
   html[data-theme="light"] .theme-seg button.active { color: #ffffff; }
 
+
+  /* Phones: a still background and no live blur, which are costly to redraw while scrolling */
+  @media (max-width: 768px) {
+    .bg-scene::before, .blob { animation: none !important; }
+    .bg-scene::after, .shooting-star { display: none; }
+    *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    html .bottom-tab-bar { background: #121111 !important; }
+    html[data-theme="light"] .bottom-tab-bar { background: #fff !important; }
+    html .topnav { background: #1a1a1a !important; }
+    html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
+  }
 </style>
 </head>
 <body>
