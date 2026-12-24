@@ -1265,5 +1265,49 @@
   /* go */
   init();
 </script>
+<script>
+/* Swipe left or right to move between the bottom tabs (only where the tab bar is shown) */
+(function () {
+  let start = null;
+
+  // Swipes that begin here belong to the control or scroll area, not to page navigation
+  function isReserved(el) {
+    if (el.closest('input, select, textarea, label, .save-bar, #dailyChart, .mc-wrap, .modal-overlay, .bottom-tab-bar')) return true;
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('touchstart', e => {
+    start = null;
+    if (e.touches.length !== 1 || !(e.target instanceof Element)) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (x < 30 || x > window.innerWidth - 30) return;   // screen edges are the browser's back gesture
+    if (getComputedStyle(document.querySelector('.bottom-tab-bar')).display === 'none') return;
+    if (document.querySelector('.modal-overlay.show') || isReserved(e.target)) return;
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;   // panning while zoomed
+    start = { x, y, time: Date.now() };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => { if (e.touches.length !== 1) start = null; }, { passive: true });
+  document.addEventListener('touchcancel', () => { start = null; });
+
+  document.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const quick = Date.now() - start.time < 600;
+    start = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (String(window.getSelection())) return;
+    if (typeof isDirty !== 'undefined' && isDirty) return;     // unsaved Settings changes stay on screen
+    const tabs = [...document.querySelectorAll('.bottom-tab-bar .tab-item')];
+    const current = tabs.findIndex(t => t.classList.contains('active'));
+    const next = tabs[current + (dx < 0 ? 1 : -1)];
+    if (current >= 0 && next) next.click();   // same path as tapping the tab
+  });
+})();
+</script>
 </body>
 </html>
