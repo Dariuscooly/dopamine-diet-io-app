@@ -1368,5 +1368,49 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   <a class="tab-item" href="summary.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg><span>Summary</span></a>
   <a class="tab-item" href="settings.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></a>
 </div></div>
+<script>
+/* Swipe left or right to move between the bottom tabs (only where the tab bar is shown) */
+(function () {
+  let start = null;
+
+  // Swipes that begin here belong to the control or scroll area, not to page navigation
+  function isReserved(el) {
+    if (el.closest('input, select, textarea, label, .save-bar, #dailyChart, .mc-wrap, .modal-overlay, .bottom-tab-bar')) return true;
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('touchstart', e => {
+    start = null;
+    if (e.touches.length !== 1 || !(e.target instanceof Element)) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (x < 30 || x > window.innerWidth - 30) return;   // screen edges are the browser's back gesture
+    if (getComputedStyle(document.querySelector('.bottom-tab-bar')).display === 'none') return;
+    if (document.querySelector('.modal-overlay.show') || isReserved(e.target)) return;
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;   // panning while zoomed
+    start = { x, y, time: Date.now() };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => { if (e.touches.length !== 1) start = null; }, { passive: true });
+  document.addEventListener('touchcancel', () => { start = null; });
+
+  document.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const quick = Date.now() - start.time < 600;
+    start = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (String(window.getSelection())) return;
+    if (typeof isDirty !== 'undefined' && isDirty) return;     // unsaved Settings changes stay on screen
+    const tabs = [...document.querySelectorAll('.bottom-tab-bar .tab-item')];
+    const current = tabs.findIndex(t => t.classList.contains('active'));
+    const next = tabs[current + (dx < 0 ? 1 : -1)];
+    if (current >= 0 && next) next.click();   // same path as tapping the tab
+  });
+})();
+</script>
 </body>
 </html>
