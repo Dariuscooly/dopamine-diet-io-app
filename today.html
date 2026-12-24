@@ -1478,5 +1478,86 @@ window.addEventListener('load', () => setTimeout(() => {
   });
 }, 800));
 </script>
+<script>
+/* Sign out after 15 minutes with no activity */
+(function () {
+  const LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'cease_last_active';
+  let ready = false, ending = false, sessionId = '', lastWrite = 0, banner = null;
+
+  // Stored as "session|time", shared by every tab so activity in one counts for all
+  const read = () => { try { const [id, at] = (localStorage.getItem(KEY) || '').split('|'); return { id, at: Number(at) || 0 }; } catch (e) { return { id: sessionId, at: lastWrite }; } };
+  const record = () => { lastWrite = Date.now(); try { localStorage.setItem(KEY, `${sessionId}|${lastWrite}`); } catch (e) {} };
+  const remaining = () => LIMIT - (Date.now() - read().at);
+
+  function showBanner(text, action, run) {
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'idleBanner';
+      banner.setAttribute('role', 'alert');
+      banner.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;max-width:420px;margin:0 auto;z-index:400;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:#1a1a1a;color:#fff;border:1px solid #2ecc71;font:13px/1.45 sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.45);';
+      document.body.appendChild(banner);
+    }
+    const label = document.createElement('span');
+    label.textContent = text;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = action;
+    btn.style.cssText = 'flex-shrink:0;border:0;border-radius:9px;padding:8px 12px;background:#2ecc71;color:#06240f;font-weight:700;cursor:pointer;';
+    btn.onclick = e => { e.stopPropagation(); run(); };
+    banner.replaceChildren(label, btn);
+  }
+  const hideBanner = () => { if (banner) { banner.remove(); banner = null; } };
+
+  // Write anything unsaved before the session goes away
+  async function saveFirst() {
+    if (typeof flushPendingSave === 'function' && editVersion !== savedVersion) return flushPendingSave();
+    if (typeof isDirty !== 'undefined' && isDirty) { await saveSettings(); return !isDirty; }
+    return true;
+  }
+
+  async function expire() {
+    if (ending) return;
+    ending = true;
+    if (!(await saveFirst())) {
+      ending = false;
+      showBanner('Your last change is not saved yet. Reconnect, then try again.', 'Try again', expire);
+      return;
+    }
+    if (typeof signingOut !== 'undefined') signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+    await _supabase.auth.signOut({ scope: 'local' });   // this device only
+    window.location.replace('login.html?timeout=1');
+  }
+
+  function check() {
+    if (!ready || ending) return;
+    const left = remaining();
+    if (left <= 0) expire();
+    else if (left <= WARN) showBanner('You will be signed out in under a minute.', 'Stay signed in', () => { record(); hideBanner(); });
+    else hideBanner();
+  }
+
+  function onActivity() {
+    if (!ready || ending) return;
+    if (remaining() <= 0) { expire(); return; }          // too late to count
+    if (Date.now() - lastWrite > 5000 || banner) { record(); hideBanner(); }
+  }
+
+  async function start() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return;
+    try { sessionId = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) {}
+    sessionId = sessionId || session.user.last_sign_in_at || session.user.id;
+    if (read().id !== sessionId) record();               // a new sign in starts fresh
+    ready = true;
+    check();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(n => document.addEventListener(n, onActivity, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    window.addEventListener('pageshow', check);
+    setInterval(check, 5000);
+  }
+  start();
+})();
+</script>
 </body>
 </html>
