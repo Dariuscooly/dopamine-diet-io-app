@@ -1177,6 +1177,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
         throw new Error('Some data could not be removed. Your Supabase tables may be missing a delete policy.');
       }
 
+      try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
       // clear any local caches tied to this account
       try { Object.keys(localStorage).filter(k => k.startsWith('cease_')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
 
@@ -1218,6 +1219,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   async function signOut() {
     if (!confirmLeave()) return;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -1281,6 +1283,15 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     if (current >= 0 && next) next.click();   // same path as tapping the tab
   });
 })();
+</script>
+<script>
+/* Fetch the other tab pages in the background so switching to them is quicker */
+window.addEventListener('load', () => setTimeout(() => {
+  if (navigator.connection && navigator.connection.saveData) return;
+  document.querySelectorAll('.bottom-tab-bar .tab-item:not(.active)').forEach(tab => {
+    fetch(tab.href, { priority: 'low' }).catch(() => {});
+  });
+}, 800));
 </script>
 </body>
 </html>
