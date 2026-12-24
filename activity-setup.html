@@ -918,7 +918,9 @@
     $('actGoal').classList.remove('error');
 
     if (!name)           { $('actName').classList.add('error'); showToast('Enter an activity name.', 'error'); return; }
-    if (isBlockedName(name)) { $('actName').classList.add('error'); showToast('Please choose a different activity name.', 'error'); return; }
+    // An existing name stays editable, so its goal and status can still be changed
+    const unchanged = editingId && activities.find(a => a.id === editingId)?.name === name;
+    if (!unchanged && isBlockedName(name)) { $('actName').classList.add('error'); showToast('Please choose a different activity name.', 'error'); return; }
     if (!category)       { showToast('Select a category.', 'error'); return; }
     if (!goal || goal <= 0) { $('actGoal').classList.add('error'); showToast('Enter a valid weekly goal.', 'error'); return; }
 

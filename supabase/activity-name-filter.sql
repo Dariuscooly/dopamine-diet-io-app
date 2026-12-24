@@ -13,6 +13,10 @@ declare
   plain text;
   run   text;
 begin
+  -- the app sends the name with every edit, so only check it when it really changes
+  if tg_op = 'UPDATE' and new.name is not distinct from old.name then
+    return new;
+  end if;
   plain := translate(lower(new.name), '013457@$_', 'oieastas ');
   -- join spaced out letters such as "f u c k"
   for run in select m[1] from regexp_matches(plain, '\y((?:[a-z][ .*-]){2,}[a-z])\y', 'g') as m loop
