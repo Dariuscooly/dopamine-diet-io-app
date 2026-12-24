@@ -1478,5 +1478,128 @@ window.addEventListener('load', () => setTimeout(() => {
   });
 }, 800));
 </script>
+<script>
+/* Sign out after 15 minutes with no activity */
+(function () {
+  const LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'cease_last_active';
+  let ready = false, ending = false, sessionId = '', lastWrite = 0, banner = null;
+
+  // Stored as "session|time", shared by every tab so activity in one counts for all
+  const read = () => { try { const [id, at] = (localStorage.getItem(KEY) || '').split('|'); return { id, at: Number(at) || 0 }; } catch (e) { return { id: sessionId, at: lastWrite }; } };
+  const record = () => { lastWrite = Date.now(); try { localStorage.setItem(KEY, `${sessionId}|${lastWrite}`); } catch (e) {} };
+  const remaining = () => { if (!read().at) record(); return LIMIT - (Date.now() - read().at); };
+
+  function showBanner(text, ...actions) {
+    if (banner && banner.dataset.text === text) return;   // never swap a button out from under a tap
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'idleBanner';
+      banner.setAttribute('role', 'alert');
+      banner.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;max-width:420px;margin:0 auto;z-index:400;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:#1a1a1a;color:#fff;border:1px solid #2ecc71;font:13px/1.45 sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.45);';
+      document.body.appendChild(banner);
+    }
+    banner.dataset.text = text;
+    const label = document.createElement('span');
+    label.textContent = text;
+    banner.replaceChildren(label, ...actions.map(([name, run]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = name;
+      btn.style.cssText = 'flex-shrink:0;border:0;border-radius:9px;padding:8px 12px;background:#2ecc71;color:#06240f;font-weight:700;cursor:pointer;';
+      btn.onclick = e => { e.stopPropagation(); run(); };
+      return btn;
+    }));
+  }
+  const hideBanner = () => { if (banner) { banner.remove(); banner = null; } };
+
+  const hasToday = () => typeof flushPendingSave === 'function';
+  const unsaved = () => (hasToday() && editVersion !== savedVersion) || (typeof isDirty !== 'undefined' && isDirty);
+  const OTHER = 'cease_unsaved';   // tells other tabs not to sign out over this tab's unsaved work
+  const tabId = String(Math.random());
+
+  function shareUnsaved() {
+    try {
+      if (unsaved()) localStorage.setItem(OTHER, `${tabId}|${Date.now()}`);
+      else if ((localStorage.getItem(OTHER) || '').startsWith(tabId + '|')) localStorage.removeItem(OTHER);
+    } catch (e) {}
+  }
+  function otherTabUnsaved() {
+    try { const [id, at] = (localStorage.getItem(OTHER) || '').split('|'); return id !== '' && id !== tabId && Date.now() - Number(at) < 2 * 60 * 1000; } catch (e) { return false; }
+  }
+
+  async function currentSessionId() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return '';
+    let id = '';
+    try { id = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) {}
+    return id || session.user.last_sign_in_at || session.user.id;
+  }
+
+  // Never write old edits without asking: another device may have saved something newer since
+  function askAboutUnsaved() {
+    showBanner('You were away with a change that is not saved.',
+      ['Save and sign out', async () => {
+        const ok = hasToday() ? await flushPendingSave() : (await saveSettings(), !isDirty);
+        if (ok) expire(); else showBanner('Could not save. Check your connection.', ['Try again', askAboutUnsaved]);
+      }],
+      ['Discard and sign out', () => {
+        if (hasToday()) savedVersion = editVersion; else isDirty = false;
+        expire();
+      }]);
+  }
+
+  async function expire() {
+    if (ending) return;
+    ending = true;
+    const id = await currentSessionId();
+    // A different sign in (such as a password reset) is now stored: leave it alone
+    if (id && id !== sessionId) { sessionId = id; record(); hideBanner(); ending = false; return; }
+    if (id && unsaved()) { ending = false; askAboutUnsaved(); return; }
+    if (id && otherTabUnsaved()) { ending = false; return; }
+    if (typeof signingOut !== 'undefined') signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+    if (id) {
+      const { error } = await _supabase.auth.signOut({ scope: 'local' }) || {};   // this device only
+      if (error) {
+        if (typeof signingOut !== 'undefined') signingOut = false;
+        ending = false;
+        showBanner('Could not sign you out. Check your connection.', ['Try again', expire]);
+        return;
+      }
+    }
+    window.location.replace('login.html?timeout=1');
+  }
+
+  function check() {
+    if (!ready || ending) return;
+    shareUnsaved();
+    const left = remaining();
+    if (left <= 0) expire();
+    else if (left <= WARN) showBanner('You will be signed out in under a minute.', ['Stay signed in', () => { record(); hideBanner(); }]);
+    else hideBanner();
+  }
+
+  function onActivity(e) {
+    if (!ready || ending) return;
+    if (banner && e && banner.contains(e.target)) return;   // the banner's own buttons decide
+    if (remaining() <= 0) { expire(); return; }             // too late to count
+    if (Date.now() - lastWrite > 5000 || banner) { record(); hideBanner(); }
+  }
+
+  async function start() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return;
+    sessionId = await currentSessionId();
+    if (read().id !== sessionId) record();               // a new sign in starts fresh
+    ready = true;
+    check();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(n => document.addEventListener(n, onActivity, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    window.addEventListener('pageshow', check);
+    setInterval(check, 5000);
+  }
+  start();
+})();
+</script>
 </body>
 </html>
