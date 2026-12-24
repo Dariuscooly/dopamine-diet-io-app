@@ -864,6 +864,17 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   let savedVersion = 0;    // last editVersion confirmed by the database
   let saveQueue    = Promise.resolve(true); // saves run one at a time, so an older one cannot land last
 
+  /* Last-seen data: kept for this browser tab only, so pages can draw before the network answers */
+  const cacheKey = name => `cease_cache_${userId}_${name}`;
+  function readCache(name) {
+    try { return JSON.parse(sessionStorage.getItem(cacheKey(name))); } catch (e) { return null; }
+  }
+  let signingOut = false;   // a load still in flight must not write a copy back
+  function writeCache(name, value) {
+    if (signingOut) return;
+    try { sessionStorage.setItem(cacheKey(name), JSON.stringify(value)); } catch (e) {}
+  }
+
   /* ── Utility ── */
   const $ = id => document.getElementById(id);
   let toastTimer;
@@ -963,10 +974,19 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   async function loadDay() {
     const seq = ++loadSeq;
     setDayReady(false);
-    resetEntryState();
-    renderActivityList();
-    updateSummary();
-    setSaveStatus('Loading…');
+    const date = viewDate;
+    const cached = readCache('day_' + date);
+
+    // Draw what was last seen (still locked), or a blank form
+    const draw = (entry) => {
+      resetEntryState();
+      applyEntry(entry);
+      renderActivityList();
+      updateSummary();
+    };
+    if (cached && !activitiesLoaded) activities = cached.activities;
+    draw(cached && cached.entry);
+    setSaveStatus(cached ? 'Showing last seen. Refreshing…' : 'Loading…');
 
     const [acts, entry] = await Promise.all([
       activitiesLoaded ? { data: activities } : fetchActivities(),
@@ -975,17 +995,20 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     if (seq !== loadSeq) return;          // a newer day was asked for
 
     if (acts.error || entry.error) {
-      $('activityList').innerHTML = '';
-      setSaveStatus('Could not load this day. Editing is off so saved data stays safe.', loadDay);
+      if (!cached) $('activityList').innerHTML = '';
+      setSaveStatus(cached
+        ? 'Could not refresh. Showing last seen, with editing off.'
+        : 'Could not load this day. Editing is off so saved data stays safe.', loadDay);
       return;
     }
 
-    activities = acts.data || [];
+    const fresh = { activities: acts.data || [], entry: pickEntry(entry.data) };
+    activities = fresh.activities;
     activitiesLoaded = true;
-    resetEntryState();
-    applyEntry(entry.data);
-    renderActivityList();
-    updateSummary();
+    // Redraw only if something changed, to avoid a flicker
+    if (!cached || JSON.stringify(cached) !== JSON.stringify(fresh)) draw(fresh.entry);
+    else todayEntryId = fresh.entry ? fresh.entry.id : null;
+    writeCache('day_' + date, fresh);
     setDayReady(true);
     setSaveStatus('Changes auto-save as you log');
   }
@@ -1101,6 +1124,11 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       .eq('user_id', userId)
       .eq('entry_date', date)
       .maybeSingle();
+  }
+
+  // The parts of a saved row this page uses, in a fixed order so copies can be compared
+  function pickEntry(row) {
+    return row ? { id: row.id, activity_hours: row.activity_hours, notes: row.notes } : null;
   }
 
   function applyEntry(data) {
@@ -1288,12 +1316,23 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       }
       if (data && payload.entry_date === viewDate) todayEntryId = data.id;
       savedVersion = Math.max(savedVersion, version);
+      writeCache('day_' + payload.entry_date, {
+        activities,
+        entry: pickEntry({ id: data && data.id, activity_hours: payload.activity_hours, notes: payload.notes }),
+      });
+      // Totals elsewhere are now out of date, so those pages load fresh instead
+      try { ['weekly', 'summary'].forEach(n => sessionStorage.removeItem(cacheKey(n))); } catch (e) {}
       return true;
     });
     return saveQueue;
   }
 
   /* ── Leaving the page ── */
+  // Browser Back can restore an old, editable copy of the page, so load the day again
+  window.addEventListener('pageshow', e => {
+    if (e.persisted && userId && editVersion === savedVersion) loadDay();
+  });
+
   function confirmDiscard() {
     const leave = confirm('Your last change could not be saved. Leave anyway and lose it?');
     if (leave) savedVersion = editVersion;   // stops the close warning from asking a second time
@@ -1368,6 +1407,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   async function signOut() {
     if (editVersion !== savedVersion && !(await flushPendingSave()) && !confirmDiscard()) return;
+    signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -1427,6 +1468,15 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     if (current >= 0 && next) next.click();   // same path as tapping the tab
   });
 })();
+</script>
+<script>
+/* Fetch the other tab pages in the background so switching to them is quicker */
+window.addEventListener('load', () => setTimeout(() => {
+  if (navigator.connection && navigator.connection.saveData) return;
+  document.querySelectorAll('.bottom-tab-bar .tab-item:not(.active)').forEach(tab => {
+    fetch(tab.href, { priority: 'low' }).catch(() => {});
+  });
+}, 800));
 </script>
 </body>
 </html>

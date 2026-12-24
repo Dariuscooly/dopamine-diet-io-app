@@ -838,7 +838,21 @@
   function catOf(id) { const a = actById[id]; return a ? (a.category || 'Other') : 'Other'; }
   function nameOf(id) { const a = actById[id]; return a ? a.name : 'Archived activity'; }
 
+  /* Last-seen data: kept for this browser tab only, so pages can draw before the network answers */
+  const cacheKey = name => `cease_cache_${userId}_${name}`;
+  function readCache(name) {
+    try { return JSON.parse(sessionStorage.getItem(cacheKey(name))); } catch (e) { return null; }
+  }
+  let signingOut = false;   // a load still in flight must not write a copy back
+  function writeCache(name, value) {
+    if (signingOut) return;
+    try { sessionStorage.setItem(cacheKey(name), JSON.stringify(value)); } catch (e) {}
+  }
+
   /* ════════════ Boot ════════════ */
+  // Browser Back can restore old totals, so load them again
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
   async function init() {
     isDemo = new URLSearchParams(location.search).get('demo') === '1';
     try { const g = parseFloat(localStorage.getItem('cease_goal')); if (g > 0) weeklyGoal = g; } catch (e) {}
@@ -854,8 +868,19 @@
     if (!session) { window.location.href = 'login.html'; return; }
     userId = session.user.id;
 
-    await Promise.all([loadActivities(), loadEntries(), loadGoal()]);
-    finishBoot();
+    // Show last-seen data at once, then replace it if the server has something newer
+    const cached = readCache('weekly');
+    if (cached) {
+      ({ activities, byDate, weeklyGoal } = cached);
+      finishBoot();
+    }
+
+    const ok = (await Promise.all([loadActivities(), loadEntries(), loadGoal()])).every(Boolean);
+    const fresh = { activities, byDate, weeklyGoal };
+    if (ok && activities.length) writeCache('weekly', fresh);
+    else if (ok) sessionStorage.removeItem(cacheKey('weekly'));   // everything was deleted
+    if (!cached) finishBoot();
+    else if (JSON.stringify(cached) !== JSON.stringify(fresh)) finishBoot(true);
   }
 
   async function loadGoal() {
@@ -863,16 +888,18 @@
     const { data, error } = await _supabase
       .from('user_settings').select('weekly_goal_hrs')
       .eq('user_id', userId).maybeSingle();
-    if (!error && data && parseFloat(data.weekly_goal_hrs) > 0) {
+    if (error) return false;
+    if (data && parseFloat(data.weekly_goal_hrs) > 0) {
       weeklyGoal = parseFloat(data.weekly_goal_hrs);
       try { localStorage.setItem('cease_goal', String(weeklyGoal)); } catch (e) {}
     }
+    return true;
   }
 
-  function finishBoot() {
+  function finishBoot(keepWeek) {
     actById = {}; activities.forEach(a => { actById[a.id] = a; });
     currentWeekStart = weekStartMonday(new Date());
-    weekStart = new Date(currentWeekStart);
+    if (!keepWeek) weekStart = new Date(currentWeekStart);   // a refresh stays on the week being viewed
     // demo: land on last week so the preview is fully populated regardless of weekday
     if (isDemo) weekStart = addDays(currentWeekStart, -7);
 
@@ -882,7 +909,9 @@
 
     $('loadingState').style.display = 'none';
 
+    $('emptyState').style.display = 'none';
     if (activities.length === 0 && !isDemo) {
+      $('content').style.display = 'none';
       $('emptyState').style.display = 'block';
       return;
     }
@@ -894,7 +923,9 @@
     const { data, error } = await _supabase
       .from('activities').select('*').eq('user_id', userId)
       .order('created_at', { ascending: true });
-    activities = (error ? [] : data) || [];
+    if (error) return false;   // keep whatever is already on screen
+    activities = data || [];
+    return true;
   }
 
   async function loadEntries() {
@@ -903,12 +934,13 @@
       .eq('user_id', userId).order('entry_date', { ascending: true });
     if (error) {
       if (error.code !== '42P01') showToast('Could not load entries. Try again.', 'error');
-      byDate = {}; return;
+      return false;
     }
     byDate = {};
     (data || []).forEach(e => {
       byDate[e.entry_date] = (e.activity_hours && typeof e.activity_hours === 'object') ? e.activity_hours : {};
     });
+    return true;
   }
 
   /* ════════════ Compute one week ════════════ */
@@ -1217,6 +1249,8 @@
 
   async function signOut() {
     if (isDemo) { window.location.href = 'login.html'; return; }
+    signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -1319,6 +1353,15 @@
     if (current >= 0 && next) next.click();   // same path as tapping the tab
   });
 })();
+</script>
+<script>
+/* Fetch the other tab pages in the background so switching to them is quicker */
+window.addEventListener('load', () => setTimeout(() => {
+  if (navigator.connection && navigator.connection.saveData) return;
+  document.querySelectorAll('.bottom-tab-bar .tab-item:not(.active)').forEach(tab => {
+    fetch(tab.href, { priority: 'low' }).catch(() => {});
+  });
+}, 800));
 </script>
 </body>
 </html>
