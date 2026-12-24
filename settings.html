@@ -867,6 +867,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const joined = new Date(session.user.created_at);
     $('accountMeta').textContent = `Free plan · Joined ${joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
 
+    googlePhoto = googlePhotoFrom(session.user);
+    showPhoto(null);
     loadPhoto();   // not awaited, so the rest of the page never waits on it
     await Promise.all([loadActivities(), loadPreferences()]);
   }
@@ -874,21 +876,37 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   /* ── Profile picture: private storage, one file per account ── */
   const photoPath = () => `${userId}/avatar.jpg`;
   let photoUrl = null;
+  let googlePhoto = '';   // the default for Google accounts, until they upload their own
 
+  // Only Google's own image host is accepted, since account metadata can be edited
+  function googlePhotoFrom(user) {
+    try {
+      const url = new URL(user.user_metadata?.avatar_url || user.user_metadata?.picture);
+      return url.protocol === 'https:' && url.hostname.endsWith('.googleusercontent.com') ? url.href : '';
+    } catch (e) { return ''; }
+  }
+
+  function showInitials() {
+    $('avatarEl').textContent = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  }
+
+  // An uploaded photo wins; otherwise the Google photo; otherwise initials
   function showPhoto(blob) {
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = blob ? URL.createObjectURL(blob) : null;
-    const el = $('avatarEl');
-    if (blob) {
+    const src = photoUrl || googlePhoto;
+    if (src) {
       const img = document.createElement('img');
-      img.src = photoUrl;
+      img.referrerPolicy = 'no-referrer';   // Google can refuse the image when a referrer is sent
+      img.onerror = showInitials;
+      img.src = src;
       img.alt = 'Your profile picture';
-      el.replaceChildren(img);
+      $('avatarEl').replaceChildren(img);
     } else {
-      el.textContent = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+      showInitials();
     }
-    $('photoBtn').textContent = blob ? 'Change photo' : 'Add photo';
-    $('photoRemoveBtn').hidden = !blob;
+    $('photoBtn').textContent = src ? 'Change photo' : 'Add photo';
+    $('photoRemoveBtn').hidden = !blob;   // only an uploaded photo can be removed
   }
 
   async function loadPhoto() {
