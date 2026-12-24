@@ -797,6 +797,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   const $ = id => document.getElementById(id);
   let toastTimer, userId, userEmail, userName, userProviders = [], eraseStarted = false;
   let isDirty = false;
+  let editVersion = 0;    // bumped on every change, so a save cannot clear newer edits
+  let leaving = false;    // set once the user has agreed to discard, so they are not asked twice
 
   function showToast(msg, type = 'info') {
     const t = $('toast');
@@ -808,6 +810,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   function markDirty() {
     isDirty = true;
+    editVersion++;
     $('saveBar').classList.add('show');
   }
 
@@ -899,6 +902,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const btn = $('saveBtnMain');
     btn.classList.add('loading');
 
+    const version = editVersion;
     const goal = parseInt($('weeklyGoalInput').value) || 90;
     const prefs = {
       weeklyGoal:  goal,
@@ -919,15 +923,20 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       .from('user_settings')
       .upsert(row, { onConflict: 'user_id' });
 
-    // cache locally too: fast fallback for Summary/Weekly and offline reads
-    try {
-      localStorage.setItem(`cease_prefs_${userId}`, JSON.stringify(prefs));
-      localStorage.setItem('cease_goal', String(goal));
-    } catch (e) {}
-
     btn.classList.remove('loading');
-    isDirty = false;
-    $('saveBar').classList.remove('show');
+    // A failed save, or an edit made while saving, is still unsaved
+    const saved = !error || error.code === '42P01';
+    // cache locally too: fast fallback for Summary/Weekly and offline reads
+    if (saved) {
+      try {
+        localStorage.setItem(`cease_prefs_${userId}`, JSON.stringify(prefs));
+        localStorage.setItem('cease_goal', String(goal));
+      } catch (e) {}
+    }
+    if (saved && version === editVersion) {
+      isDirty = false;
+      $('saveBar').classList.remove('show');
+    }
 
     if (error) {
       if (error.code === '42P01') {
@@ -1100,15 +1109,18 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   async function confirmEraseWithGoogle() {
     try {
       sessionStorage.setItem('cease_erase_intent_ts', String(Date.now()));
+      leaving = true;   // this redirect is part of erasing, so no unsaved changes prompt
       const { error } = await _supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: `${BASE_URL}/settings.html` },
       });
       if (error) {
+        leaving = false;
         sessionStorage.removeItem('cease_erase_intent_ts');
         showToast('Could not start Google verification.', 'error');
       }
     } catch (err) {
+      leaving = false;
       sessionStorage.removeItem('cease_erase_intent_ts');
       showToast('Could not start Google verification.', 'error');
     }
@@ -1161,6 +1173,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       $('busyCheck').style.display = 'flex';
       $('busyTitle').textContent = 'All data erased';
       $('busySub').textContent = 'Starting you fresh...';
+      isDirty = false;   // nothing left to keep
       setTimeout(() => { window.location.href = 'activity-setup.html'; }, 1700);
     } catch (err) {
       eraseStarted = false;
@@ -1171,7 +1184,29 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     }
   }
 
+  /* ── Unsaved changes: ask before leaving ── */
+  function confirmLeave() {
+    if (!isDirty) return true;
+    leaving = confirm('You have unsaved changes. Leave without saving?');
+    return leaving;
+  }
+
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[href]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!confirmLeave()) e.preventDefault();
+  });
+
+  // Reload, close, or browser back
+  window.addEventListener('beforeunload', e => {
+    if (!isDirty || leaving) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+  window.addEventListener('pageshow', () => { leaving = false; });   // returning from the back/forward cache
+
   async function signOut() {
+    if (!confirmLeave()) return;
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
