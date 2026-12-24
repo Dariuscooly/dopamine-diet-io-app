@@ -899,6 +899,15 @@
   }
 
   /* ── Save ── */
+  /* Names containing these whole words are refused. Keep in step with supabase/activity-name-filter.sql */
+  const BLOCKED_WORDS = /\b(fuck|fucker|fucking|motherfucker|shit|bullshit|shitty|bitch|cunt|asshole|dick|dickhead|cock|pussy|porn|porno|blowjob|handjob|wank|wanker|jerkoff|masturbate|masturbating|masturbation|dildo|cum|whore|slut|rape|rapist|nigger|nigga|faggot|fag|retard|retarded|tranny|kike|spic|chink|wetback)(s|es|ed)?\b/;
+  function isBlockedName(name) {
+    const plain = name.toLowerCase().replace(/[013457@$]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's' })[c])
+      .replace(/[_]+/g, ' ')
+      .replace(/\b(?:[a-z][ .*-]){2,}[a-z]\b/g, run => run.replace(/[ .*-]/g, ''));   // "f u c k"
+    return BLOCKED_WORDS.test(plain);
+  }
+
   async function saveActivity() {
     const name     = $('actName').value.trim();
     const category = $('actCategory').value;
@@ -909,6 +918,7 @@
     $('actGoal').classList.remove('error');
 
     if (!name)           { $('actName').classList.add('error'); showToast('Enter an activity name.', 'error'); return; }
+    if (isBlockedName(name)) { $('actName').classList.add('error'); showToast('Please choose a different activity name.', 'error'); return; }
     if (!category)       { showToast('Select a category.', 'error'); return; }
     if (!goal || goal <= 0) { $('actGoal').classList.add('error'); showToast('Enter a valid weekly goal.', 'error'); return; }
 
