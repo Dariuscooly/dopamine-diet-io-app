@@ -615,6 +615,17 @@
   .theme-seg button.active { background: var(--green-acc); color: #ffffff; }
   html[data-theme="light"] .theme-seg button.active { color: #ffffff; }
 
+
+  /* Phones: a still background and no live blur, which are costly to redraw while scrolling */
+  @media (max-width: 768px) {
+    .bg-scene::before, .blob { animation: none !important; }
+    .bg-scene::after, .shooting-star { display: none; }
+    *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    html .bottom-tab-bar { background: #121111 !important; }
+    html[data-theme="light"] .bottom-tab-bar { background: #fff !important; }
+    html .topnav { background: #1a1a1a !important; }
+    html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
+  }
 </style>
 </head>
 <body>
@@ -888,6 +899,15 @@
   }
 
   /* ── Save ── */
+  /* Names containing these whole words are refused. Keep in step with supabase/activity-name-filter.sql */
+  const BLOCKED_WORDS = /\b(fuck|fucker|fucking|motherfucker|shit|bullshit|shitty|bitch|cunt|asshole|dick|dickhead|cock|pussy|porn|porno|blowjob|handjob|wank|wanker|jerkoff|masturbate|masturbating|masturbation|dildo|cum|whore|slut|rape|rapist|nigger|nigga|faggot|fag|retard|retarded|tranny|kike|spic|chink|wetback)(s|es|ed)?\b/;
+  function isBlockedName(name) {
+    const plain = name.toLowerCase().replace(/[013457@$]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's' })[c])
+      .replace(/[_]+/g, ' ')
+      .replace(/\b(?:[a-z][ .*-]){2,}[a-z]\b/g, run => run.replace(/[ .*-]/g, ''));   // "f u c k"
+    return BLOCKED_WORDS.test(plain);
+  }
+
   async function saveActivity() {
     const name     = $('actName').value.trim();
     const category = $('actCategory').value;
@@ -898,6 +918,9 @@
     $('actGoal').classList.remove('error');
 
     if (!name)           { $('actName').classList.add('error'); showToast('Enter an activity name.', 'error'); return; }
+    // An existing name stays editable, so its goal and status can still be changed
+    const unchanged = editingId && activities.find(a => a.id === editingId)?.name === name;
+    if (!unchanged && isBlockedName(name)) { $('actName').classList.add('error'); showToast('Please choose a different activity name.', 'error'); return; }
     if (!category)       { showToast('Select a category.', 'error'); return; }
     if (!goal || goal <= 0) { $('actGoal').classList.add('error'); showToast('Enter a valid weekly goal.', 'error'); return; }
 
@@ -1019,6 +1042,7 @@
   }
 
   async function signOut() {
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -1036,5 +1060,128 @@
   <a class="tab-item" href="summary.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg><span>Summary</span></a>
   <a class="tab-item" href="settings.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></a>
 </div></div>
+<script>
+/* Sign out after 15 minutes with no activity */
+(function () {
+  const LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'cease_last_active';
+  let ready = false, ending = false, sessionId = '', lastWrite = 0, banner = null;
+
+  // Stored as "session|time", shared by every tab so activity in one counts for all
+  const read = () => { try { const [id, at] = (localStorage.getItem(KEY) || '').split('|'); return { id, at: Number(at) || 0 }; } catch (e) { return { id: sessionId, at: lastWrite }; } };
+  const record = () => { lastWrite = Date.now(); try { localStorage.setItem(KEY, `${sessionId}|${lastWrite}`); } catch (e) {} };
+  const remaining = () => { if (!read().at) record(); return LIMIT - (Date.now() - read().at); };
+
+  function showBanner(text, ...actions) {
+    if (banner && banner.dataset.text === text) return;   // never swap a button out from under a tap
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'idleBanner';
+      banner.setAttribute('role', 'alert');
+      banner.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;max-width:420px;margin:0 auto;z-index:400;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:#1a1a1a;color:#fff;border:1px solid #2ecc71;font:13px/1.45 sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.45);';
+      document.body.appendChild(banner);
+    }
+    banner.dataset.text = text;
+    const label = document.createElement('span');
+    label.textContent = text;
+    banner.replaceChildren(label, ...actions.map(([name, run]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = name;
+      btn.style.cssText = 'flex-shrink:0;border:0;border-radius:9px;padding:8px 12px;background:#2ecc71;color:#06240f;font-weight:700;cursor:pointer;';
+      btn.onclick = e => { e.stopPropagation(); run(); };
+      return btn;
+    }));
+  }
+  const hideBanner = () => { if (banner) { banner.remove(); banner = null; } };
+
+  const hasToday = () => typeof flushPendingSave === 'function';
+  const unsaved = () => (hasToday() && editVersion !== savedVersion) || (typeof isDirty !== 'undefined' && isDirty);
+  const OTHER = 'cease_unsaved';   // tells other tabs not to sign out over this tab's unsaved work
+  const tabId = String(Math.random());
+
+  function shareUnsaved() {
+    try {
+      if (unsaved()) localStorage.setItem(OTHER, `${tabId}|${Date.now()}`);
+      else if ((localStorage.getItem(OTHER) || '').startsWith(tabId + '|')) localStorage.removeItem(OTHER);
+    } catch (e) {}
+  }
+  function otherTabUnsaved() {
+    try { const [id, at] = (localStorage.getItem(OTHER) || '').split('|'); return id !== '' && id !== tabId && Date.now() - Number(at) < 2 * 60 * 1000; } catch (e) { return false; }
+  }
+
+  async function currentSessionId() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return '';
+    let id = '';
+    try { id = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) {}
+    return id || session.user.last_sign_in_at || session.user.id;
+  }
+
+  // Never write old edits without asking: another device may have saved something newer since
+  function askAboutUnsaved() {
+    showBanner('You were away with a change that is not saved.',
+      ['Save and sign out', async () => {
+        const ok = hasToday() ? await flushPendingSave() : (await saveSettings(), !isDirty);
+        if (ok) expire(); else showBanner('Could not save. Check your connection.', ['Try again', askAboutUnsaved]);
+      }],
+      ['Discard and sign out', () => {
+        if (hasToday()) savedVersion = editVersion; else isDirty = false;
+        expire();
+      }]);
+  }
+
+  async function expire() {
+    if (ending) return;
+    ending = true;
+    const id = await currentSessionId();
+    // A different sign in (such as a password reset) is now stored: leave it alone
+    if (id && id !== sessionId) { sessionId = id; record(); hideBanner(); ending = false; return; }
+    if (id && unsaved()) { ending = false; askAboutUnsaved(); return; }
+    if (id && otherTabUnsaved()) { ending = false; return; }
+    if (typeof signingOut !== 'undefined') signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+    if (id) {
+      const { error } = await _supabase.auth.signOut({ scope: 'local' }) || {};   // this device only
+      if (error) {
+        if (typeof signingOut !== 'undefined') signingOut = false;
+        ending = false;
+        showBanner('Could not sign you out. Check your connection.', ['Try again', expire]);
+        return;
+      }
+    }
+    window.location.replace('login.html?timeout=1');
+  }
+
+  function check() {
+    if (!ready || ending) return;
+    shareUnsaved();
+    const left = remaining();
+    if (left <= 0) expire();
+    else if (left <= WARN) showBanner('You will be signed out in under a minute.', ['Stay signed in', () => { record(); hideBanner(); }]);
+    else hideBanner();
+  }
+
+  function onActivity(e) {
+    if (!ready || ending) return;
+    if (banner && e && banner.contains(e.target)) return;   // the banner's own buttons decide
+    if (remaining() <= 0) { expire(); return; }             // too late to count
+    if (Date.now() - lastWrite > 5000 || banner) { record(); hideBanner(); }
+  }
+
+  async function start() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return;
+    sessionId = await currentSessionId();
+    if (read().id !== sessionId) record();               // a new sign in starts fresh
+    ready = true;
+    check();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(n => document.addEventListener(n, onActivity, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    window.addEventListener('pageshow', check);
+    setInterval(check, 5000);
+  }
+  start();
+})();
+</script>
 </body>
 </html>

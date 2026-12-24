@@ -798,6 +798,12 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   (function () {
     const frag = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const qs = new URLSearchParams(window.location.search);
+    if (qs.get('timeout') === '1') {
+      $('errorBannerText').textContent = 'You were signed out after 15 minutes without activity.';
+      showBanner('errorBanner', true);
+      history.replaceState(null, '', window.location.pathname);
+      return;
+    }
     const desc = frag.get('error_description') || qs.get('error_description') || frag.get('error') || qs.get('error');
     if (!desc) return;
     $('errorBannerText').textContent = desc.replace(/\+/g, ' ');

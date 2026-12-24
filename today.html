@@ -368,6 +368,11 @@
     cursor: pointer; position: relative; overflow: hidden;
     transition: color var(--transition), transform var(--transition), box-shadow var(--transition);
   }
+  .btn-save:disabled { opacity: 0.45; pointer-events: none; }
+  .retry-link {
+    background: none; border: none; padding: 0; cursor: pointer;
+    font: inherit; color: var(--green-acc); text-decoration: underline;
+  }
   .btn-save::before {
     content: ''; position: absolute; inset: 0; background: var(--green-acc);
     transform: scaleX(0); transform-origin: left;
@@ -675,6 +680,17 @@
   .theme-seg button.active { background: var(--green-acc); color: #ffffff; }
   html[data-theme="light"] .theme-seg button.active { color: #ffffff; }
 
+
+  /* Phones: a still background and no live blur, which are costly to redraw while scrolling */
+  @media (max-width: 768px) {
+    .bg-scene::before, .blob { animation: none !important; }
+    .bg-scene::after, .shooting-star { display: none; }
+    *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    html .bottom-tab-bar { background: #121111 !important; }
+    html[data-theme="light"] .bottom-tab-bar { background: #fff !important; }
+    html .topnav { background: #1a1a1a !important; }
+    html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
+  }
 </style>
 </head>
 <body>
@@ -758,9 +774,9 @@
       </div>
 
       <div class="notes-label">Notes (optional)</div>
-      <textarea class="notes-textarea" id="notesField" placeholder="Evening catch-up workout. Finished Quran reading after Maghrib." rows="3"></textarea>
+      <textarea class="notes-textarea" id="notesField" disabled placeholder="Evening catch-up workout. Finished Quran reading after Maghrib." rows="3"></textarea>
 
-      <button class="btn-save" id="saveBtn" onclick="saveEntry()">
+      <button class="btn-save" id="saveBtn" disabled onclick="saveEntry()">
         <span class="btn-label" id="saveBtnLabel">Save Today's Entry</span>
         <div class="spinner"></div>
       </button>
@@ -835,11 +851,29 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   /* ── State ── */
   let activities   = [];   // from DB: { id, name, category, weekly_goal_hrs }
+  let activitiesLoaded = false; // fetched once per visit, not on every day change
   let entryValues  = {};   // activityId -> hours (float)
   let todayEntryId = null; // existing entry row id if already saved today
   let userId       = null;
   let todayStr     = '';   // YYYY-MM-DD (actual today; upper bound, no future logging)
   let viewDate     = '';   // YYYY-MM-DD currently being edited (today by default, can be a past day)
+  let targetDate   = '';   // day most recently asked for (ahead of viewDate while switching)
+  let loadSeq      = 0;    // only the newest load request may touch the page
+  let dayReady     = false;// true once viewDate loaded cleanly; nothing is editable or saved before that
+  let editVersion  = 0;    // bumped on every edit to the current day
+  let savedVersion = 0;    // last editVersion confirmed by the database
+  let saveQueue    = Promise.resolve(true); // saves run one at a time, so an older one cannot land last
+
+  /* Last-seen data: kept for this browser tab only, so pages can draw before the network answers */
+  const cacheKey = name => `cease_cache_${userId}_${name}`;
+  function readCache(name) {
+    try { return JSON.parse(sessionStorage.getItem(cacheKey(name))); } catch (e) { return null; }
+  }
+  let signingOut = false;   // a load still in flight must not write a copy back
+  function writeCache(name, value) {
+    if (signingOut) return;
+    try { sessionStorage.setItem(cacheKey(name), JSON.stringify(value)); } catch (e) {}
+  }
 
   /* ── Utility ── */
   const $ = id => document.getElementById(id);
@@ -916,31 +950,106 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     if ($('notesField')) $('notesField').value = '';
   }
 
+  // Lock every input until the day on screen is known to match the database
+  function setDayReady(ready) {
+    dayReady = ready;
+    $('notesField').disabled = !ready;
+    $('saveBtn').disabled = !ready;
+    document.querySelectorAll('.act-select').forEach(el => { el.disabled = !ready; });
+  }
+
+  function setSaveStatus(text, retry) {
+    const label = $('autosaveLabel');
+    label.textContent = text;
+    if (!retry) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'retry-link';
+    btn.textContent = 'Retry';
+    btn.onclick = retry;
+    label.append(' ', btn);
+  }
+
+  // Load viewDate into a cleared form. A failed load stays locked, so it can never be saved over.
+  async function loadDay() {
+    const seq = ++loadSeq;
+    setDayReady(false);
+    const date = viewDate;
+    const cached = readCache('day_' + date);
+
+    // Draw what was last seen (still locked), or a blank form
+    const draw = (entry) => {
+      resetEntryState();
+      applyEntry(entry);
+      renderActivityList();
+      updateSummary();
+    };
+    if (cached && !activitiesLoaded) activities = cached.activities;
+    draw(cached && cached.entry);
+    setSaveStatus(cached ? 'Showing last seen. Refreshing…' : 'Loading…');
+
+    const [acts, entry] = await Promise.all([
+      activitiesLoaded ? { data: activities } : fetchActivities(),
+      fetchEntry(viewDate),
+    ]);
+    if (seq !== loadSeq) return;          // a newer day was asked for
+
+    if (acts.error || entry.error) {
+      if (!cached) $('activityList').innerHTML = '';
+      setSaveStatus(cached
+        ? 'Could not refresh. Showing last seen, with editing off.'
+        : 'Could not load this day. Editing is off so saved data stays safe.', loadDay);
+      return;
+    }
+
+    const fresh = { activities: acts.data || [], entry: pickEntry(entry.data) };
+    activities = fresh.activities;
+    activitiesLoaded = true;
+    // Redraw only if something changed, to avoid a flicker
+    if (!cached || JSON.stringify(cached) !== JSON.stringify(fresh)) draw(fresh.entry);
+    else todayEntryId = fresh.entry ? fresh.entry.id : null;
+    writeCache('day_' + date, fresh);
+    setDayReady(true);
+    setSaveStatus('Changes auto-save as you log');
+  }
+
   // Switch to a specific day (clamped to today), then load its saved entry
   async function setViewDate(iso) {
     if (!iso) return;
     if (iso > todayStr) iso = todayStr;   // string compare is valid for YYYY-MM-DD
-    await flushPendingSave();             // save the old day's pending edits before leaving it
+    targetDate = iso;
+    const seq = ++loadSeq;                // cancels any load still in flight
+    const wasReady = dayReady;
+    setDayReady(false);
+
+    // Save the old day first. If that fails, stay put so the edits are not thrown away.
+    if (wasReady || editVersion !== savedVersion) {
+      const ok = await flushPendingSave();
+      if (seq !== loadSeq) return;
+      if (!ok) {
+        targetDate = viewDate;
+        setDayReady(true);
+        refreshDayUI();
+        showToast('This day is not saved yet, so it is still open.', 'error');
+        return;
+      }
+    }
+
     viewDate = iso;
     refreshDayUI();
-    resetEntryState();
-    renderActivityList();                 // show the cleared form immediately
-    updateSummary();
-    await loadTodayEntry();               // pull this day's saved values (if any)
-    renderActivityList();                 // re-render with loaded values
-    updateSummary();
+    await loadDay();
   }
 
   // Step one day back/forward from the current day
   function changeDay(delta) {
-    const next = shiftDate(viewDate, delta);
+    const next = shiftDate(targetDate, delta);
     if (next > todayStr) return;          // guard against the future
     setViewDate(next);
   }
 
   // Jump straight back to today
   function jumpToToday() {
-    if (viewDate !== todayStr) setViewDate(todayStr);
+    if (targetDate !== todayStr) setViewDate(todayStr);
   }
 
   // Open the native date picker (focus/click fallback for older browsers)
@@ -990,38 +1099,40 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     userId   = session.user.id;
     todayStr = getTodayStr();
     viewDate = todayStr;          // start on today
+    targetDate = todayStr;
 
     // Reflect the current day across the navigator, chip, and dynamic labels
     refreshDayUI();
 
-    await Promise.all([loadActivities(), loadTodayEntry()]);
-    renderActivityList();
-    updateSummary();
+    await loadDay();
   }
 
-  async function loadActivities() {
-    const { data, error } = await _supabase
+  function fetchActivities() {
+    return _supabase
       .from('activities')
       .select('*')
       .eq('user_id', userId)
       .eq('active', true)
       .order('created_at', { ascending: true });
-
-    activities = (error ? [] : data) || [];
-    // Init entry values to 0
-    activities.forEach(a => { if (entryValues[a.id] === undefined) entryValues[a.id] = 0; });
   }
 
-  async function loadTodayEntry() {
-    const { data, error } = await _supabase
+  // error means the load failed; data === null with no error means nothing logged yet
+  function fetchEntry(date) {
+    return _supabase
       .from('daily_entries')
       .select('*')
       .eq('user_id', userId)
-      .eq('entry_date', viewDate)
+      .eq('entry_date', date)
       .maybeSingle();
+  }
 
-    if (error || !data) return;
+  // The parts of a saved row this page uses, in a fixed order so copies can be compared
+  function pickEntry(row) {
+    return row ? { id: row.id, activity_hours: row.activity_hours, notes: row.notes } : null;
+  }
 
+  function applyEntry(data) {
+    if (!data) return;
     todayEntryId = data.id;
     // Merge saved values
     if (data.activity_hours && typeof data.activity_hours === 'object') {
@@ -1064,7 +1175,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
           </div>
         </div>
         <div class="act-input-wrap">
-          <select class="act-select${hasVal ? ' has-value' : ''}" id="sel-${act.id}" onchange="onSelectChange('${act.id}')">
+          <select class="act-select${hasVal ? ' has-value' : ''}" id="sel-${act.id}" ${dayReady ? '' : 'disabled'} onchange="onSelectChange('${act.id}')">
             ${buildOptions(val)}
           </select>
           <div class="act-min-hint" id="hint-${act.id}">${val > 0 ? hrsToMinHint(val) : ''}</div>
@@ -1129,70 +1240,132 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   /* ── Auto-save (debounced) ── */
   let autoSaveTimer = null;
   function autoSave() {
+    if (!dayReady) return;
+    editVersion++;
     clearTimeout(autoSaveTimer);
-    $('autosaveLabel').textContent = 'Saving…';
-    const forDate = viewDate;   // the day this pending save belongs to
-    autoSaveTimer = setTimeout(async () => {
-      autoSaveTimer = null;
-      if (forDate !== viewDate) return;   // day changed while pending; flush already handled it
-      await persistEntry(false);
-      $('autosaveLabel').textContent = 'Saved just now';
-      setTimeout(() => { $('autosaveLabel').textContent = 'Changes auto-save as you log'; }, 2500);
-    }, 1200);
+    setSaveStatus('Saving…');
+    autoSaveTimer = setTimeout(() => { autoSaveTimer = null; saveNow(); }, 1200);
   }
 
-  // Persist any pending debounced edits for the current day right now.
-  // Called before switching days so typed hours are never lost or written to the wrong date.
-  async function flushPendingSave() {
-    if (!autoSaveTimer) return;
+  // Save the current day and report the real result in the status line
+  async function saveNow(showErrors = false) {
     clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
-    await persistEntry(false);
-    $('autosaveLabel').textContent = 'Changes auto-save as you log';
+    setSaveStatus('Saving…');
+    const version = editVersion;
+    const ok = await persistEntry(showErrors);
+    if (!ok) {
+      setSaveStatus('Not saved.', () => saveNow(true));
+    } else if (version === editVersion) {
+      setSaveStatus('Saved just now');
+      setTimeout(() => {
+        if ($('autosaveLabel').textContent === 'Saved just now') setSaveStatus('Changes auto-save as you log');
+      }, 2500);
+    }
+    return ok;
+  }
+
+  // Persist any unsaved edits for the current day right now. False means they are still unsaved.
+  async function flushPendingSave() {
+    while (editVersion !== savedVersion) {
+      if (!(await saveNow())) return false;
+    }
+    return saveQueue.then(() => true);
   }
 
   /* ── Manual save ── */
   async function saveEntry() {
+    if (!dayReady) return;
     const btn = $('saveBtn');
     btn.classList.add('loading');
-    const ok = await persistEntry(true);
+    const ok = await saveNow(true);
     btn.classList.remove('loading');
     if (ok) showToast(viewDate === todayStr ? "Today's entry saved!" : "Entry saved!", 'success');
   }
 
   /* ── Persist to Supabase ── */
-  async function persistEntry(showErrors = true) {
+  function persistEntry(showErrors = true) {
+    // Copy the day now, so later edits or day changes cannot alter a queued save
+    const version = editVersion;
     const payload = {
       user_id:        userId,
       entry_date:     viewDate,
-      activity_hours: entryValues,
+      activity_hours: { ...entryValues },
       notes:          $('notesField').value.trim(),
       total_hrs:      Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0),
     };
 
-    // Upsert on (user_id, entry_date): idempotent, and immune to the
-    // insert/update race when two saves overlap on a day's first write
-    const { data, error } = await _supabase
-      .from('daily_entries')
-      .upsert(payload, { onConflict: 'user_id,entry_date' })
-      .select()
-      .single();
-    if (data) todayEntryId = data.id;
-
-    if (error) {
-      if (error.code === '42P01') {
-        // Table not created yet — silent local-only mode
-        if (showErrors) showToast('Saved locally. Create the daily_entries table in Supabase to persist.', 'info');
-        return true;
+    saveQueue = saveQueue.then(async () => {
+      // Upsert on (user_id, entry_date): idempotent on a day's first write
+      let data, error;
+      try {
+        let query = _supabase
+          .from('daily_entries')
+          .upsert(payload, { onConflict: 'user_id,entry_date' })
+          .select()
+          .single();
+        // A stalled request must end in "Not saved", not hold the page and later saves forever
+        if (query.abortSignal && AbortSignal.timeout) query = query.abortSignal(AbortSignal.timeout(15000));
+        ({ data, error } = await query);
+      } catch (e) {
+        error = e;
       }
-      if (showErrors) showToast(error.message || 'Could not save. Try again.', 'error');
-      return false;
-    }
-    return true;
+      if (error) {
+        if (showErrors) showToast(error.message || 'Could not save. Try again.', 'error');
+        return false;
+      }
+      if (data && payload.entry_date === viewDate) todayEntryId = data.id;
+      savedVersion = Math.max(savedVersion, version);
+      writeCache('day_' + payload.entry_date, {
+        activities,
+        entry: pickEntry({ id: data && data.id, activity_hours: payload.activity_hours, notes: payload.notes }),
+      });
+      // Totals elsewhere are now out of date, so those pages load fresh instead
+      try { ['weekly', 'summary'].forEach(n => sessionStorage.removeItem(cacheKey(n))); } catch (e) {}
+      return true;
+    });
+    return saveQueue;
   }
+
+  /* ── Leaving the page ── */
+  // Browser Back can restore an old, editable copy of the page, so load the day again
+  window.addEventListener('pageshow', e => {
+    if (e.persisted && userId && editVersion === savedVersion) loadDay();
+  });
+
+  function confirmDiscard() {
+    const leave = confirm('Your last change could not be saved. Leave anyway and lose it?');
+    if (leave) savedVersion = editVersion;   // stops the close warning from asking a second time
+    return leave;
+  }
+
+  $('notesField').addEventListener('input', autoSave);
+
+  // Save as soon as the tab is hidden (app switch, lock screen, tab close)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && editVersion !== savedVersion) saveNow();
+  });
+
+  // Warn if closing or reloading would drop an unsaved edit
+  window.addEventListener('beforeunload', e => {
+    if (editVersion === savedVersion) return;
+    saveNow();
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  // In-app links wait for the save, then navigate
+  document.addEventListener('click', async e => {
+    const link = e.target.closest('a[href]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (editVersion === savedVersion) return;
+    e.preventDefault();
+    if (await flushPendingSave() || confirmDiscard()) window.location.href = link.href;
+  });
 
   /* ── Exports ── */
   function exportToCSV() {
+    if (!dayReady) { showToast('This day has not loaded yet.', 'error'); return; }
     const date = viewDate;
     const rows = [['Date', 'Activity', 'Category', 'Hours']];
     activities.forEach(a => {
@@ -1209,6 +1382,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   }
 
   function exportToText() {
+    if (!dayReady) { showToast('This day has not loaded yet.', 'error'); return; }
     const date  = formatDateLabel(todayStr);
     const total = Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0);
     const lines = [`dopaminediet.io — ${date}`, `Total: ${total.toFixed(2)} hrs`, ''];
@@ -1232,6 +1406,9 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   }
 
   async function signOut() {
+    if (editVersion !== savedVersion && !(await flushPendingSave()) && !confirmDiscard()) return;
+    signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -1248,5 +1425,181 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   <a class="tab-item" href="summary.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg><span>Summary</span></a>
   <a class="tab-item" href="settings.html"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></a>
 </div></div>
+<script>
+/* Swipe left or right to move between the bottom tabs (only where the tab bar is shown) */
+(function () {
+  let start = null;
+
+  // Swipes that begin here belong to the control or scroll area, not to page navigation
+  function isReserved(el) {
+    if (el.closest('input, select, textarea, label, .save-bar, #dailyChart, .mc-wrap, .modal-overlay, .bottom-tab-bar')) return true;
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('touchstart', e => {
+    start = null;
+    if (e.touches.length !== 1 || !(e.target instanceof Element)) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (x < 30 || x > window.innerWidth - 30) return;   // screen edges are the browser's back gesture
+    if (getComputedStyle(document.querySelector('.bottom-tab-bar')).display === 'none') return;
+    if (document.querySelector('.modal-overlay.show') || isReserved(e.target)) return;
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;   // panning while zoomed
+    start = { x, y, time: Date.now() };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => { if (e.touches.length !== 1) start = null; }, { passive: true });
+  document.addEventListener('touchcancel', () => { start = null; });
+
+  document.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const quick = Date.now() - start.time < 600;
+    start = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (String(window.getSelection())) return;
+    if (typeof isDirty !== 'undefined' && isDirty) return;     // unsaved Settings changes stay on screen
+    const tabs = [...document.querySelectorAll('.bottom-tab-bar .tab-item')];
+    const current = tabs.findIndex(t => t.classList.contains('active'));
+    const next = tabs[current + (dx < 0 ? 1 : -1)];
+    if (current >= 0 && next) next.click();   // same path as tapping the tab
+  });
+})();
+</script>
+<script>
+/* Fetch the other tab pages in the background so switching to them is quicker */
+window.addEventListener('load', () => setTimeout(() => {
+  if (navigator.connection && navigator.connection.saveData) return;
+  document.querySelectorAll('.bottom-tab-bar .tab-item:not(.active)').forEach(tab => {
+    fetch(tab.href, { priority: 'low' }).catch(() => {});
+  });
+}, 800));
+</script>
+<script>
+/* Sign out after 15 minutes with no activity */
+(function () {
+  const LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'cease_last_active';
+  let ready = false, ending = false, sessionId = '', lastWrite = 0, banner = null;
+
+  // Stored as "session|time", shared by every tab so activity in one counts for all
+  const read = () => { try { const [id, at] = (localStorage.getItem(KEY) || '').split('|'); return { id, at: Number(at) || 0 }; } catch (e) { return { id: sessionId, at: lastWrite }; } };
+  const record = () => { lastWrite = Date.now(); try { localStorage.setItem(KEY, `${sessionId}|${lastWrite}`); } catch (e) {} };
+  const remaining = () => { if (!read().at) record(); return LIMIT - (Date.now() - read().at); };
+
+  function showBanner(text, ...actions) {
+    if (banner && banner.dataset.text === text) return;   // never swap a button out from under a tap
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'idleBanner';
+      banner.setAttribute('role', 'alert');
+      banner.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;max-width:420px;margin:0 auto;z-index:400;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:#1a1a1a;color:#fff;border:1px solid #2ecc71;font:13px/1.45 sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.45);';
+      document.body.appendChild(banner);
+    }
+    banner.dataset.text = text;
+    const label = document.createElement('span');
+    label.textContent = text;
+    banner.replaceChildren(label, ...actions.map(([name, run]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = name;
+      btn.style.cssText = 'flex-shrink:0;border:0;border-radius:9px;padding:8px 12px;background:#2ecc71;color:#06240f;font-weight:700;cursor:pointer;';
+      btn.onclick = e => { e.stopPropagation(); run(); };
+      return btn;
+    }));
+  }
+  const hideBanner = () => { if (banner) { banner.remove(); banner = null; } };
+
+  const hasToday = () => typeof flushPendingSave === 'function';
+  const unsaved = () => (hasToday() && editVersion !== savedVersion) || (typeof isDirty !== 'undefined' && isDirty);
+  const OTHER = 'cease_unsaved';   // tells other tabs not to sign out over this tab's unsaved work
+  const tabId = String(Math.random());
+
+  function shareUnsaved() {
+    try {
+      if (unsaved()) localStorage.setItem(OTHER, `${tabId}|${Date.now()}`);
+      else if ((localStorage.getItem(OTHER) || '').startsWith(tabId + '|')) localStorage.removeItem(OTHER);
+    } catch (e) {}
+  }
+  function otherTabUnsaved() {
+    try { const [id, at] = (localStorage.getItem(OTHER) || '').split('|'); return id !== '' && id !== tabId && Date.now() - Number(at) < 2 * 60 * 1000; } catch (e) { return false; }
+  }
+
+  async function currentSessionId() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return '';
+    let id = '';
+    try { id = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) {}
+    return id || session.user.last_sign_in_at || session.user.id;
+  }
+
+  // Never write old edits without asking: another device may have saved something newer since
+  function askAboutUnsaved() {
+    showBanner('You were away with a change that is not saved.',
+      ['Save and sign out', async () => {
+        const ok = hasToday() ? await flushPendingSave() : (await saveSettings(), !isDirty);
+        if (ok) expire(); else showBanner('Could not save. Check your connection.', ['Try again', askAboutUnsaved]);
+      }],
+      ['Discard and sign out', () => {
+        if (hasToday()) savedVersion = editVersion; else isDirty = false;
+        expire();
+      }]);
+  }
+
+  async function expire() {
+    if (ending) return;
+    ending = true;
+    const id = await currentSessionId();
+    // A different sign in (such as a password reset) is now stored: leave it alone
+    if (id && id !== sessionId) { sessionId = id; record(); hideBanner(); ending = false; return; }
+    if (id && unsaved()) { ending = false; askAboutUnsaved(); return; }
+    if (id && otherTabUnsaved()) { ending = false; return; }
+    if (typeof signingOut !== 'undefined') signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+    if (id) {
+      const { error } = await _supabase.auth.signOut({ scope: 'local' }) || {};   // this device only
+      if (error) {
+        if (typeof signingOut !== 'undefined') signingOut = false;
+        ending = false;
+        showBanner('Could not sign you out. Check your connection.', ['Try again', expire]);
+        return;
+      }
+    }
+    window.location.replace('login.html?timeout=1');
+  }
+
+  function check() {
+    if (!ready || ending) return;
+    shareUnsaved();
+    const left = remaining();
+    if (left <= 0) expire();
+    else if (left <= WARN) showBanner('You will be signed out in under a minute.', ['Stay signed in', () => { record(); hideBanner(); }]);
+    else hideBanner();
+  }
+
+  function onActivity(e) {
+    if (!ready || ending) return;
+    if (banner && e && banner.contains(e.target)) return;   // the banner's own buttons decide
+    if (remaining() <= 0) { expire(); return; }             // too late to count
+    if (Date.now() - lastWrite > 5000 || banner) { record(); hideBanner(); }
+  }
+
+  async function start() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return;
+    sessionId = await currentSessionId();
+    if (read().id !== sessionId) record();               // a new sign in starts fresh
+    ready = true;
+    check();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(n => document.addEventListener(n, onActivity, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    window.addEventListener('pageshow', check);
+    setInterval(check, 5000);
+  }
+  start();
+})();
+</script>
 </body>
 </html>

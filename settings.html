@@ -234,6 +234,11 @@
   .account-info { flex: 1; min-width: 0; }
   .account-name { font-family: var(--font-head); font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .account-email { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .avatar { overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-actions [hidden] { display: none; }
+  .photo-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .photo-actions button:disabled { opacity: 0.5; cursor: default; }
   .account-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
 
   /* TOGGLE */
@@ -508,6 +513,17 @@
   .theme-seg button.active { background: var(--green-acc); color: #ffffff; }
   html[data-theme="light"] .theme-seg button.active { color: #ffffff; }
 
+
+  /* Phones: a still background and no live blur, which are costly to redraw while scrolling */
+  @media (max-width: 768px) {
+    .bg-scene::before, .blob { animation: none !important; }
+    .bg-scene::after, .shooting-star { display: none; }
+    *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    html .bottom-tab-bar { background: #121111 !important; }
+    html[data-theme="light"] .bottom-tab-bar { background: #fff !important; }
+    html .topnav { background: #1a1a1a !important; }
+    html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
+  }
 </style>
 </head>
 <body>
@@ -560,6 +576,11 @@
           <div class="account-name" id="accountName">Loading…</div>
           <div class="account-email" id="accountEmail">—</div>
           <div class="account-meta" id="accountMeta">—</div>
+          <div class="photo-actions">
+            <button type="button" class="btn-secondary" id="photoBtn" onclick="document.getElementById('photoInput').click()" disabled>Add photo</button>
+            <button type="button" class="btn-link" id="photoRemoveBtn" onclick="removePhoto()" hidden>Remove</button>
+            <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" onchange="onPhotoPicked(this)" hidden />
+          </div>
         </div>
       </div>
       <div class="setting-row">
@@ -797,6 +818,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   const $ = id => document.getElementById(id);
   let toastTimer, userId, userEmail, userName, userProviders = [], eraseStarted = false;
   let isDirty = false;
+  let editVersion = 0;    // bumped on every change, so a save cannot clear newer edits
+  let leaving = false;    // set once the user has agreed to discard, so they are not asked twice
 
   function showToast(msg, type = 'info') {
     const t = $('toast');
@@ -808,6 +831,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   function markDirty() {
     isDirty = true;
+    editVersion++;
     $('saveBar').classList.add('show');
   }
 
@@ -843,7 +867,102 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const joined = new Date(session.user.created_at);
     $('accountMeta').textContent = `Free plan · Joined ${joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
 
+    googlePhoto = googlePhotoFrom(session.user);
+    showPhoto(null);
+    loadPhoto();   // not awaited, so the rest of the page never waits on it
     await Promise.all([loadActivities(), loadPreferences()]);
+  }
+
+  /* ── Profile picture: private storage, one file per account ── */
+  const photoPath = () => `${userId}/avatar.jpg`;
+  let photoUrl = null;
+  let googlePhoto = '';   // the default for Google accounts, until they upload their own
+
+  // Only Google's own image host is accepted, since account metadata can be edited
+  function googlePhotoFrom(user) {
+    try {
+      const url = new URL(user.user_metadata?.avatar_url || user.user_metadata?.picture);
+      return url.protocol === 'https:' && url.hostname.endsWith('.googleusercontent.com') ? url.href : '';
+    } catch (e) { return ''; }
+  }
+
+  function showInitials() {
+    $('avatarEl').textContent = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  }
+
+  // An uploaded photo wins; otherwise the Google photo; otherwise initials
+  function showPhoto(blob) {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = blob ? URL.createObjectURL(blob) : null;
+    const src = photoUrl || googlePhoto;
+    if (src) {
+      const img = document.createElement('img');
+      img.referrerPolicy = 'no-referrer';   // Google can refuse the image when a referrer is sent
+      img.onerror = showInitials;
+      img.src = src;
+      img.alt = 'Your profile picture';
+      $('avatarEl').replaceChildren(img);
+    } else {
+      showInitials();
+    }
+    $('photoBtn').textContent = src ? 'Change photo' : 'Add photo';
+    $('photoRemoveBtn').hidden = !blob;   // only an uploaded photo can be removed
+  }
+
+  async function loadPhoto() {
+    try {
+      const { data } = await _supabase.storage.from('avatars').download(photoPath());
+      if (data) showPhoto(data);
+    } catch (e) { /* keep the initials */ }
+    $('photoBtn').disabled = false;
+  }
+
+  // Centre crop to a small square JPEG. Redrawing also drops location data stored in the original.
+  async function squarePhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+      return await new Promise((done, fail) => canvas.toBlob(b => b ? done(b) : fail(new Error('encode')), 'image/jpeg', 0.85));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function onPhotoPicked(input) {
+    const file = input.files[0];
+    input.value = '';                       // lets the same file be picked again
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { showToast('Choose a JPG, PNG or WebP image.', 'error'); return; }
+    if (file.size > 10 * 1024 * 1024) { showToast('That image is over 10 MB. Choose a smaller one.', 'error'); return; }
+    $('photoBtn').disabled = true;
+    try {
+      const blob = await squarePhoto(file);
+      const { error } = await _supabase.storage.from('avatars').upload(photoPath(), blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' });
+      if (error) throw error;
+      showPhoto(blob);
+      showToast('Profile picture updated.', 'success');
+    } catch (e) {
+      showToast('Could not upload that picture. Try again.', 'error');
+    }
+    $('photoBtn').disabled = false;
+  }
+
+  async function removePhoto() {
+    $('photoRemoveBtn').disabled = true;
+    const { error } = await _supabase.storage.from('avatars').remove([photoPath()]);
+    $('photoRemoveBtn').disabled = false;
+    if (error) { showToast('Could not remove the picture. Try again.', 'error'); return; }
+    showPhoto(null);
+    showToast('Profile picture removed.', 'success');
   }
 
   async function loadActivities() {
@@ -899,6 +1018,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const btn = $('saveBtnMain');
     btn.classList.add('loading');
 
+    const version = editVersion;
     const goal = parseInt($('weeklyGoalInput').value) || 90;
     const prefs = {
       weeklyGoal:  goal,
@@ -919,15 +1039,20 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       .from('user_settings')
       .upsert(row, { onConflict: 'user_id' });
 
-    // cache locally too: fast fallback for Summary/Weekly and offline reads
-    try {
-      localStorage.setItem(`cease_prefs_${userId}`, JSON.stringify(prefs));
-      localStorage.setItem('cease_goal', String(goal));
-    } catch (e) {}
-
     btn.classList.remove('loading');
-    isDirty = false;
-    $('saveBar').classList.remove('show');
+    // A failed save, or an edit made while saving, is still unsaved
+    const saved = !error || error.code === '42P01';
+    // cache locally too: fast fallback for Summary/Weekly and offline reads
+    if (saved) {
+      try {
+        localStorage.setItem(`cease_prefs_${userId}`, JSON.stringify(prefs));
+        localStorage.setItem('cease_goal', String(goal));
+      } catch (e) {}
+    }
+    if (saved && version === editVersion) {
+      isDirty = false;
+      $('saveBar').classList.remove('show');
+    }
 
     if (error) {
       if (error.code === '42P01') {
@@ -1100,15 +1225,18 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   async function confirmEraseWithGoogle() {
     try {
       sessionStorage.setItem('cease_erase_intent_ts', String(Date.now()));
+      leaving = true;   // this redirect is part of erasing, so no unsaved changes prompt
       const { error } = await _supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: `${BASE_URL}/settings.html` },
       });
       if (error) {
+        leaving = false;
         sessionStorage.removeItem('cease_erase_intent_ts');
         showToast('Could not start Google verification.', 'error');
       }
     } catch (err) {
+      leaving = false;
       sessionStorage.removeItem('cease_erase_intent_ts');
       showToast('Could not start Google verification.', 'error');
     }
@@ -1140,6 +1268,12 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     document.body.style.overflow = 'hidden';
 
     try {
+      // the profile picture, if there is one
+      if (_supabase.storage) {
+        const { error: photoError } = await _supabase.storage.from('avatars').remove([photoPath()]);
+        if (photoError && !/bucket not found/i.test(photoError.message || '')) throw new Error('Your profile picture could not be removed. Please try again.');
+      }
+
       // delete child rows first, then parents
       await _supabase.from('daily_entries').delete().eq('user_id', userId);
       await _supabase.from('user_settings').delete().eq('user_id', userId); // table may not exist (42P01) — fine
@@ -1154,13 +1288,15 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
         throw new Error('Some data could not be removed. Your Supabase tables may be missing a delete policy.');
       }
 
+      try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
       // clear any local caches tied to this account
-      try { Object.keys(localStorage).filter(k => k.startsWith('cease_')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+      try { Object.keys(localStorage).filter(k => k.startsWith('cease_') && k !== 'cease_last_active').forEach(k => localStorage.removeItem(k)); } catch (_) {}
 
       $('busySpinner').style.display = 'none';
       $('busyCheck').style.display = 'flex';
       $('busyTitle').textContent = 'All data erased';
       $('busySub').textContent = 'Starting you fresh...';
+      isDirty = false;   // nothing left to keep
       setTimeout(() => { window.location.href = 'activity-setup.html'; }, 1700);
     } catch (err) {
       eraseStarted = false;
@@ -1171,7 +1307,30 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     }
   }
 
+  /* ── Unsaved changes: ask before leaving ── */
+  function confirmLeave() {
+    if (!isDirty) return true;
+    leaving = confirm('You have unsaved changes. Leave without saving?');
+    return leaving;
+  }
+
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[href]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!confirmLeave()) e.preventDefault();
+  });
+
+  // Reload, close, or browser back
+  window.addEventListener('beforeunload', e => {
+    if (!isDirty || leaving) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+  window.addEventListener('pageshow', () => { leaving = false; });   // returning from the back/forward cache
+
   async function signOut() {
+    if (!confirmLeave()) return;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     await _supabase.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -1191,6 +1350,182 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   reflectTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
 
   init();
+</script>
+<script>
+/* Swipe left or right to move between the bottom tabs (only where the tab bar is shown) */
+(function () {
+  let start = null;
+
+  // Swipes that begin here belong to the control or scroll area, not to page navigation
+  function isReserved(el) {
+    if (el.closest('input, select, textarea, label, .save-bar, #dailyChart, .mc-wrap, .modal-overlay, .bottom-tab-bar')) return true;
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('touchstart', e => {
+    start = null;
+    if (e.touches.length !== 1 || !(e.target instanceof Element)) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (x < 30 || x > window.innerWidth - 30) return;   // screen edges are the browser's back gesture
+    if (getComputedStyle(document.querySelector('.bottom-tab-bar')).display === 'none') return;
+    if (document.querySelector('.modal-overlay.show') || isReserved(e.target)) return;
+    if (window.visualViewport && window.visualViewport.scale > 1.01) return;   // panning while zoomed
+    start = { x, y, time: Date.now() };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => { if (e.touches.length !== 1) start = null; }, { passive: true });
+  document.addEventListener('touchcancel', () => { start = null; });
+
+  document.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const quick = Date.now() - start.time < 600;
+    start = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (String(window.getSelection())) return;
+    if (typeof isDirty !== 'undefined' && isDirty) return;     // unsaved Settings changes stay on screen
+    const tabs = [...document.querySelectorAll('.bottom-tab-bar .tab-item')];
+    const current = tabs.findIndex(t => t.classList.contains('active'));
+    const next = tabs[current + (dx < 0 ? 1 : -1)];
+    if (current >= 0 && next) next.click();   // same path as tapping the tab
+  });
+})();
+</script>
+<script>
+/* Fetch the other tab pages in the background so switching to them is quicker */
+window.addEventListener('load', () => setTimeout(() => {
+  if (navigator.connection && navigator.connection.saveData) return;
+  document.querySelectorAll('.bottom-tab-bar .tab-item:not(.active)').forEach(tab => {
+    fetch(tab.href, { priority: 'low' }).catch(() => {});
+  });
+}, 800));
+</script>
+<script>
+/* Sign out after 15 minutes with no activity */
+(function () {
+  const LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'cease_last_active';
+  let ready = false, ending = false, sessionId = '', lastWrite = 0, banner = null;
+
+  // Stored as "session|time", shared by every tab so activity in one counts for all
+  const read = () => { try { const [id, at] = (localStorage.getItem(KEY) || '').split('|'); return { id, at: Number(at) || 0 }; } catch (e) { return { id: sessionId, at: lastWrite }; } };
+  const record = () => { lastWrite = Date.now(); try { localStorage.setItem(KEY, `${sessionId}|${lastWrite}`); } catch (e) {} };
+  const remaining = () => { if (!read().at) record(); return LIMIT - (Date.now() - read().at); };
+
+  function showBanner(text, ...actions) {
+    if (banner && banner.dataset.text === text) return;   // never swap a button out from under a tap
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'idleBanner';
+      banner.setAttribute('role', 'alert');
+      banner.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;max-width:420px;margin:0 auto;z-index:400;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:#1a1a1a;color:#fff;border:1px solid #2ecc71;font:13px/1.45 sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.45);';
+      document.body.appendChild(banner);
+    }
+    banner.dataset.text = text;
+    const label = document.createElement('span');
+    label.textContent = text;
+    banner.replaceChildren(label, ...actions.map(([name, run]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = name;
+      btn.style.cssText = 'flex-shrink:0;border:0;border-radius:9px;padding:8px 12px;background:#2ecc71;color:#06240f;font-weight:700;cursor:pointer;';
+      btn.onclick = e => { e.stopPropagation(); run(); };
+      return btn;
+    }));
+  }
+  const hideBanner = () => { if (banner) { banner.remove(); banner = null; } };
+
+  const hasToday = () => typeof flushPendingSave === 'function';
+  const unsaved = () => (hasToday() && editVersion !== savedVersion) || (typeof isDirty !== 'undefined' && isDirty);
+  const OTHER = 'cease_unsaved';   // tells other tabs not to sign out over this tab's unsaved work
+  const tabId = String(Math.random());
+
+  function shareUnsaved() {
+    try {
+      if (unsaved()) localStorage.setItem(OTHER, `${tabId}|${Date.now()}`);
+      else if ((localStorage.getItem(OTHER) || '').startsWith(tabId + '|')) localStorage.removeItem(OTHER);
+    } catch (e) {}
+  }
+  function otherTabUnsaved() {
+    try { const [id, at] = (localStorage.getItem(OTHER) || '').split('|'); return id !== '' && id !== tabId && Date.now() - Number(at) < 2 * 60 * 1000; } catch (e) { return false; }
+  }
+
+  async function currentSessionId() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return '';
+    let id = '';
+    try { id = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) {}
+    return id || session.user.last_sign_in_at || session.user.id;
+  }
+
+  // Never write old edits without asking: another device may have saved something newer since
+  function askAboutUnsaved() {
+    showBanner('You were away with a change that is not saved.',
+      ['Save and sign out', async () => {
+        const ok = hasToday() ? await flushPendingSave() : (await saveSettings(), !isDirty);
+        if (ok) expire(); else showBanner('Could not save. Check your connection.', ['Try again', askAboutUnsaved]);
+      }],
+      ['Discard and sign out', () => {
+        if (hasToday()) savedVersion = editVersion; else isDirty = false;
+        expire();
+      }]);
+  }
+
+  async function expire() {
+    if (ending) return;
+    ending = true;
+    const id = await currentSessionId();
+    // A different sign in (such as a password reset) is now stored: leave it alone
+    if (id && id !== sessionId) { sessionId = id; record(); hideBanner(); ending = false; return; }
+    if (id && unsaved()) { ending = false; askAboutUnsaved(); return; }
+    if (id && otherTabUnsaved()) { ending = false; return; }
+    if (typeof signingOut !== 'undefined') signingOut = true;
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+    if (id) {
+      const { error } = await _supabase.auth.signOut({ scope: 'local' }) || {};   // this device only
+      if (error) {
+        if (typeof signingOut !== 'undefined') signingOut = false;
+        ending = false;
+        showBanner('Could not sign you out. Check your connection.', ['Try again', expire]);
+        return;
+      }
+    }
+    window.location.replace('login.html?timeout=1');
+  }
+
+  function check() {
+    if (!ready || ending) return;
+    shareUnsaved();
+    const left = remaining();
+    if (left <= 0) expire();
+    else if (left <= WARN) showBanner('You will be signed out in under a minute.', ['Stay signed in', () => { record(); hideBanner(); }]);
+    else hideBanner();
+  }
+
+  function onActivity(e) {
+    if (!ready || ending) return;
+    if (banner && e && banner.contains(e.target)) return;   // the banner's own buttons decide
+    if (remaining() <= 0) { expire(); return; }             // too late to count
+    if (Date.now() - lastWrite > 5000 || banner) { record(); hideBanner(); }
+  }
+
+  async function start() {
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (!session) return;
+    sessionId = await currentSessionId();
+    if (read().id !== sessionId) record();               // a new sign in starts fresh
+    ready = true;
+    check();
+    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'input'].forEach(n => document.addEventListener(n, onActivity, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    window.addEventListener('pageshow', check);
+    setInterval(check, 5000);
+  }
+  start();
+})();
 </script>
 </body>
 </html>
