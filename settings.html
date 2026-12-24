@@ -234,6 +234,11 @@
   .account-info { flex: 1; min-width: 0; }
   .account-name { font-family: var(--font-head); font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .account-email { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .avatar { overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-actions [hidden] { display: none; }
+  .photo-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .photo-actions button:disabled { opacity: 0.5; cursor: default; }
   .account-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
 
   /* TOGGLE */
@@ -571,6 +576,11 @@
           <div class="account-name" id="accountName">Loading…</div>
           <div class="account-email" id="accountEmail">—</div>
           <div class="account-meta" id="accountMeta">—</div>
+          <div class="photo-actions">
+            <button type="button" class="btn-secondary" id="photoBtn" onclick="document.getElementById('photoInput').click()" disabled>Add photo</button>
+            <button type="button" class="btn-link" id="photoRemoveBtn" onclick="removePhoto()" hidden>Remove</button>
+            <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" onchange="onPhotoPicked(this)" hidden />
+          </div>
         </div>
       </div>
       <div class="setting-row">
@@ -857,7 +867,84 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const joined = new Date(session.user.created_at);
     $('accountMeta').textContent = `Free plan · Joined ${joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
 
+    loadPhoto();   // not awaited, so the rest of the page never waits on it
     await Promise.all([loadActivities(), loadPreferences()]);
+  }
+
+  /* ── Profile picture: private storage, one file per account ── */
+  const photoPath = () => `${userId}/avatar.jpg`;
+  let photoUrl = null;
+
+  function showPhoto(blob) {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = blob ? URL.createObjectURL(blob) : null;
+    const el = $('avatarEl');
+    if (blob) {
+      const img = document.createElement('img');
+      img.src = photoUrl;
+      img.alt = 'Your profile picture';
+      el.replaceChildren(img);
+    } else {
+      el.textContent = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+    }
+    $('photoBtn').textContent = blob ? 'Change photo' : 'Add photo';
+    $('photoRemoveBtn').hidden = !blob;
+  }
+
+  async function loadPhoto() {
+    try {
+      const { data } = await _supabase.storage.from('avatars').download(photoPath());
+      if (data) showPhoto(data);
+    } catch (e) { /* keep the initials */ }
+    $('photoBtn').disabled = false;
+  }
+
+  // Centre crop to a small square JPEG. Redrawing also drops location data stored in the original.
+  async function squarePhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+      return await new Promise((done, fail) => canvas.toBlob(b => b ? done(b) : fail(new Error('encode')), 'image/jpeg', 0.85));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function onPhotoPicked(input) {
+    const file = input.files[0];
+    input.value = '';                       // lets the same file be picked again
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { showToast('Choose a JPG, PNG or WebP image.', 'error'); return; }
+    if (file.size > 10 * 1024 * 1024) { showToast('That image is over 10 MB. Choose a smaller one.', 'error'); return; }
+    $('photoBtn').disabled = true;
+    try {
+      const blob = await squarePhoto(file);
+      const { error } = await _supabase.storage.from('avatars').upload(photoPath(), blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' });
+      if (error) throw error;
+      showPhoto(blob);
+      showToast('Profile picture updated.', 'success');
+    } catch (e) {
+      showToast('Could not upload that picture. Try again.', 'error');
+    }
+    $('photoBtn').disabled = false;
+  }
+
+  async function removePhoto() {
+    $('photoRemoveBtn').disabled = true;
+    const { error } = await _supabase.storage.from('avatars').remove([photoPath()]);
+    $('photoRemoveBtn').disabled = false;
+    if (error) { showToast('Could not remove the picture. Try again.', 'error'); return; }
+    showPhoto(null);
+    showToast('Profile picture removed.', 'success');
   }
 
   async function loadActivities() {
@@ -1163,6 +1250,12 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     document.body.style.overflow = 'hidden';
 
     try {
+      // the profile picture, if there is one
+      if (_supabase.storage) {
+        const { error: photoError } = await _supabase.storage.from('avatars').remove([photoPath()]);
+        if (photoError && !/bucket not found/i.test(photoError.message || '')) throw new Error('Your profile picture could not be removed. Please try again.');
+      }
+
       // delete child rows first, then parents
       await _supabase.from('daily_entries').delete().eq('user_id', userId);
       await _supabase.from('user_settings').delete().eq('user_id', userId); // table may not exist (42P01) — fine
