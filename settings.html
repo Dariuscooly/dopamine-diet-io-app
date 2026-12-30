@@ -239,6 +239,10 @@
   .photo-actions [hidden] { display: none; }
   .photo-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .photo-actions button:disabled { opacity: 0.5; cursor: default; }
+  .invite-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 24px; }
+  .invite-row .modal-input { flex: 1 1 220px; width: auto; }
+  .invite-row .btn-secondary { height: 44px; }
+  .invite-row .btn-secondary:disabled { opacity: 0.5; cursor: default; }
   .account-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
 
   /* TOGGLE */
@@ -592,6 +596,20 @@
           <button class="btn-secondary" onclick="sendPasswordReset()">Send Reset Link</button>
         </div>
       </div>
+    </div>
+
+    <!-- INVITE -->
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Invite a friend</div>
+          <div class="section-sub">Send someone an email to join dopaminediet.io</div>
+        </div>
+      </div>
+      <form class="invite-row" onsubmit="sendInvite(event)">
+        <input type="email" class="modal-input" id="inviteEmail" placeholder="friend@example.com" autocomplete="off" maxlength="254" aria-label="Friend's email address" required />
+        <button type="submit" class="btn-secondary" id="inviteBtn">Send invite</button>
+      </form>
     </div>
 
     <!-- PREFERENCES -->
@@ -963,6 +981,28 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     if (error) { showToast('Could not remove the picture. Try again.', 'error'); return; }
     showPhoto(null);
     showToast('Profile picture removed.', 'success');
+  }
+
+  /* ── Invite a friend: the email is sent by the invite-user server function ── */
+  async function sendInvite(event) {
+    event.preventDefault();
+    const input = $('inviteEmail'), btn = $('inviteBtn');
+    const email = input.value.trim();
+    if (!email) return;
+    btn.disabled = true;
+    try {
+      const { error } = await _supabase.functions.invoke('invite-user', { body: { email } });
+      if (error) {
+        let message = '';
+        try { message = (await error.context.json()).error; } catch (e) { /* not a reply from the function */ }
+        throw new Error(message || 'Could not send the invite. Try again later.');
+      }
+      input.value = '';
+      showToast('Invite requested. If they are new here, ask them to check their email.', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    btn.disabled = false;
   }
 
   async function loadActivities() {
