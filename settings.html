@@ -528,6 +528,16 @@
     html .topnav { background: #1a1a1a !important; }
     html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
   }
+  .imp-field { display: block; font-size: 12px; font-weight: 600; color: var(--label); margin-bottom: 12px; }
+  .imp-field .modal-input { display: block; margin-top: 6px; padding: 0 12px; }
+  .imp-field select option { background: #1e1c1c; color: #fff; }
+  .imp-check { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--label); margin-bottom: 10px; cursor: pointer; }
+  .imp-check input { margin-top: 3px; flex-shrink: 0; }
+  .imp-checks { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--label); margin-bottom: 14px; max-height: 140px; overflow-y: auto; overflow-wrap: anywhere; }
+  .imp-warn { font-size: 12.5px; line-height: 1.5; color: var(--label); margin-bottom: 10px; }
+  .imp-warn:empty { display: none; }
+  #impSummary { overflow-wrap: anywhere; }
+  .modal-actions .imp-go { border-color: rgba(46,204,113,0.6); color: var(--green-acc); }
 </style>
 </head>
 <body>
@@ -742,6 +752,15 @@
       </div>
       <div class="setting-row">
         <div class="setting-info">
+          <div class="setting-label">Import Data</div>
+          <div class="setting-desc">Bring in activities, hours and sleep from an Excel or CSV file</div>
+        </div>
+        <div class="setting-control">
+          <button class="btn-secondary" id="importBtn" onclick="openImport()">Import</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
           <div class="setting-label">Data Retention</div>
           <div class="setting-desc">Your entries remain until you choose to delete them</div>
         </div>
@@ -795,6 +814,13 @@
 </div></div>
 
 <!-- Erase all data confirmation modal -->
+<div class="modal-overlay" id="importOverlay" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="modal-card">
+    <div class="modal-title" id="importTitle">Import data</div>
+    <div id="impBody"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="eraseOverlay" role="dialog" aria-modal="true" aria-labelledby="eraseTitle">
   <div class="modal-card">
     <div id="eraseMain">
@@ -1412,6 +1438,420 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   init();
 </script>
+<script>
+/* Import data from Excel or CSV */
+(function () {
+  const LIB = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  const LIB_HASH = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+  const CATS = ['Spiritual', 'Physical', 'Career', 'Learning', 'Other'];
+  const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const el = id => document.getElementById(id);
+  const safe = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clean = v => String(v == null ? '' : v).trim();
+  const key = v => clean(v).toLowerCase();
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const tenth = n => Math.round(n * 10) / 10;
+  let book = null, data = null, busy = false, libPromise = null;
+
+  function loadLib() {
+    if (window.XLSX) return Promise.resolve();
+    libPromise = libPromise || new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = LIB; s.integrity = LIB_HASH; s.crossOrigin = 'anonymous';
+      s.onload = resolve;
+      s.onerror = () => { libPromise = null; s.remove(); reject(new Error('Could not load the file reader. Check your connection and try again.')); };
+      document.head.appendChild(s);
+    });
+    return libPromise;
+  }
+
+  /* ── Dates, always local YYYY-MM-DD ── */
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function makeDate(y, m, d) {
+    const x = new Date(y, m - 1, d, 12);
+    return (x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d && y >= 2000 && y <= 2100) ? x : null;
+  }
+  function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  // Excel stores dates as days since 1899-12-30
+  function fromSerial(n) { const x = new Date(1899, 11, 30, 12); x.setDate(x.getDate() + Math.floor(n)); return x.getFullYear() >= 2000 && x.getFullYear() <= 2100 ? x : null; }
+  function parseDay(v, dayFirst) {
+    if (typeof v === 'number') return fromSerial(v);
+    const s = clean(v);
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return makeDate(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/);
+    if (m) {
+      const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+      let a = +m[1], b = +m[2];
+      if (dayFirst || a > 12) [a, b] = [b, a];
+      return makeDate(y, a, b);
+    }
+    if (/[a-z]{3}/i.test(s) && /\d{4}/.test(s)) { const d = new Date(s); if (!isNaN(d)) return makeDate(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+    return null;
+  }
+
+  /* ── Collecting what the file holds ── */
+  const blank = () => ({ days: new Map(), acts: new Map(), skipped: 0, goals: {}, notes: [], template: false });
+
+  function addActivity(out, name, extra) {
+    const k = key(name);
+    if (!k || k === 'sleep') return k;
+    const a = out.acts.get(k) || { name: clean(name), goal: null, category: null };
+    if (extra && extra.goal > 0) a.goal = extra.goal;
+    if (extra && CATS.includes(extra.category)) a.category = extra.category;
+    out.acts.set(k, a);
+    return k;
+  }
+  const dayOf = (out, iso) => { if (!out.days.has(iso)) out.days.set(iso, { hours: {}, sleep: null, note: '' }); return out.days.get(iso); };
+
+  // One cell of hours. Blank and zero mean nothing logged
+  function addHours(out, iso, name, raw, extra) {
+    if (clean(raw) === '') return;
+    const n = Number(raw);
+    if (n === 0) return;
+    const sleep = key(name) === 'sleep';
+    if (!isFinite(n) || n < 0 || n > (sleep ? 24 : 16) || tenth(n) <= 0) { out.skipped++; return; }
+    const day = dayOf(out, iso);
+    if (sleep) { day.sleep = Math.min(24, tenth((day.sleep || 0) + n)); return; }
+    const k = addActivity(out, name, extra);
+    if (!k) return;
+    day.hours[k] = Math.min(16, tenth((day.hours[k] || 0) + n));
+  }
+
+  /* ── The spreadsheet template ── */
+  function weekHeaders(rows) {
+    const found = [];
+    rows.forEach((row, r) => row.forEach((cell, c) => {
+      if (key(cell) === 'activity' && /^week beg/i.test(clean(row[c + 1])) && key(row[c + 2]) === DAYS[0]) found.push({ r, c });
+    }));
+    return found;
+  }
+
+  function templateStart(book) {
+    for (const sheet of book) {
+      const heads = weekHeaders(sheet.rows);
+      if (!heads.length) continue;
+      const m = clean(sheet.rows[heads[0].r][heads[0].c + 1]).match(/(\d{1,2})\/(\d{1,2})/);
+      let year = /^\s*(20\d\d)\s*$/.test(sheet.name) ? +sheet.name : null;
+      if (!year) book.forEach(s => s.rows.forEach(row => row.forEach((cell, c) => {
+        if (key(cell) === 'date started tracking') { const d = parseDay(row[c + 1]); if (d) year = d.getFullYear(); }
+      })));
+      if (!m) return null;
+      const d = year ? makeDate(year, +m[1], +m[2]) : null;
+      return d ? ymd(d) : '';
+    }
+    return null;
+  }
+
+  function readSettingsTab(rows, out) {
+    let inList = false;
+    rows.forEach(row => {
+      // The goal labels sit in the name column, the list heading one column to the left
+      const a = key(row[0]) || key(row[1]), v = Number(row[2]);
+      if (a === 'weekly hour goal') { if (v > 0 && v <= 168) out.goals.week = v; inList = false; }
+      else if (a === 'weekly sleep goal') { if (v >= 0 && v <= 168 && clean(row[2]) !== '') out.goals.sleep = v; inList = false; }
+      else if (a === 'activity' && /add activity/i.test(clean(row[1]))) inList = true;
+      else if (inList && clean(row[1]) && !/^week beg/i.test(clean(row[1]))) addActivity(out, row[1], { goal: v });
+    });
+  }
+
+  function readTemplate(book, firstWeek, startOverride) {
+    const out = blank();
+    out.template = true;
+    let gaps = false;
+    book.forEach(sheet => {
+      const heads = weekHeaders(sheet.rows);
+      if (!heads.length) { readSettingsTab(sheet.rows, out); return; }
+      const year = /^\s*(20\d\d)\s*$/.test(sheet.name) ? +sheet.name : +firstWeek.slice(0, 4);
+      const [fy, fm, fd] = firstWeek.split('-').map(Number);
+      let previous = null;
+      heads.forEach((h, i) => {
+        const label = clean(sheet.rows[h.r][h.c + 1]).match(/(\d{1,2})\/(\d{1,2})/);
+        let start = previous ? addDays(previous, 7) : (heads.length && year === fy ? makeDate(fy, fm, fd) : makeDate(year, +label?.[1], +label?.[2]));
+        if (!start) return;
+        // A later Monday written in the header wins, which covers a week missing from the sheet.
+        // Repeated or earlier headers are ignored.
+        if (previous && label) {
+          const said = makeDate(start.getFullYear(), +label[1], +label[2]);
+          const jump = said ? Math.round((said - start) / 86400000) : 0;
+          if (jump > 0 && jump <= 28 && jump % 7 === 0) { start = said; gaps = true; }
+        }
+        previous = start;
+        const end = i + 1 < heads.length ? heads[i + 1].r : sheet.rows.length;
+        for (let r = h.r + 1; r < end; r++) {
+          const name = sheet.rows[r][h.c + 1];
+          if (typeof name !== 'string' || !clean(name)) continue;
+          addActivity(out, name);
+          for (let d = 0; d < 7; d++) addHours(out, ymd(addDays(start, d)), name, sheet.rows[r][h.c + 2 + d]);
+        }
+      });
+    });
+    if (gaps) out.notes.push('Some weeks are missing from the sheet. Dates follow the week headers where they skip ahead.');
+    return out;
+  }
+
+  /* ── Any other table ── */
+  function tableOf(rows) {
+    const top = rows.findIndex(r => r.filter(c => clean(c) !== '').length >= 2);
+    if (top < 0) return null;
+    return { heads: rows[top].map((c, i) => clean(c) || `Column ${i + 1}`), body: rows.slice(top + 1).filter(r => r.some(c => clean(c) !== '')) };
+  }
+
+  function guess(heads) {
+    const find = re => heads.findIndex(h => re.test(h));
+    const g = { date: find(/date|^day$/i), name: find(/^(activity|task|habit|category name|name)$/i), hours: find(/^(hours?|hrs|time|duration)$/i),
+      cat: find(/^category$/i), sleep: find(/sleep/i), note: find(/note|comment/i) };
+    g.layout = g.name >= 0 && g.hours >= 0 ? 'long' : 'wide';
+    if (g.layout === 'long') g.sleep = -1;
+    g.wide = heads.map((h, i) => i).filter(i => ![g.date, g.sleep, g.note, g.cat].includes(i) && !/total|^week|^id$/i.test(heads[i]));
+    return g;
+  }
+
+  function readMapped(table, map) {
+    const out = blank();
+    let badDates = 0;
+    table.body.forEach(row => {
+      const d = parseDay(row[map.date], map.dayFirst);
+      if (!d) { badDates++; return; }
+      const iso = ymd(d);
+      if (map.layout === 'long') {
+        const name = row[map.name];
+        const extra = map.cat >= 0 ? { category: CATS.find(c => key(c) === key(row[map.cat])) } : null;
+        if (clean(name)) addHours(out, iso, name, row[map.hours], extra);
+      } else {
+        map.wide.forEach(i => { addActivity(out, table.heads[i]); addHours(out, iso, table.heads[i], row[i]); });
+        if (map.sleep >= 0) addHours(out, iso, 'Sleep', row[map.sleep]);
+      }
+      const note = map.note >= 0 ? clean(row[map.note]) : '';
+      if (note) dayOf(out, iso).note = note.slice(0, 2000);
+    });
+    if (badDates) out.notes.push(`${plural(badDates, 'row')} without a readable date will be skipped.`);
+    return out;
+  }
+
+  /* ── Popup ── */
+  function show(html) { el('impBody').innerHTML = html; }
+  const buttons = (nextLabel, next) => `<div class="modal-actions" style="margin-top:18px;"><button type="button" class="btn-secondary" id="impCancel">Cancel</button>${next ? `<button type="button" class="btn-secondary imp-go" id="impNext">${nextLabel}</button>` : ''}</div>`;
+  function wire(next) {
+    el('impCancel').onclick = close;
+    if (next) el('impNext').onclick = next;
+  }
+  function fail(message) {
+    show(`<div class="modal-text" id="impError">${safe(message)}</div>${buttons('Choose another file', true)}`);
+    wire(chooseStep);
+  }
+  function close() { if (busy) return; el('importOverlay').classList.remove('show'); book = data = null; }
+
+  function chooseStep() {
+    show(`<div class="modal-text">Choose an Excel or CSV file. Nothing is saved until you check the preview and press Import.</div>
+      <input type="file" id="impFile" class="modal-input" style="padding:10px 14px;height:auto;" accept=".xlsx,.xls,.csv">${buttons()}`);
+    wire();
+    el('impFile').onchange = e => readFile(e.target.files[0]);
+  }
+
+  async function readFile(file) {
+    if (!file) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return fail('That is not an Excel or CSV file.');
+    if (file.size > 5 * 1024 * 1024) return fail('That file is over 5 MB.');
+    show('<div class="modal-text">Reading the file…</div>');
+    try {
+      await loadLib();
+      const csv = /\.csv$/i.test(file.name);
+      const wb = csv ? XLSX.read(await file.text(), { type: 'string', raw: true }) : XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      book = wb.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' }) }));
+    } catch (e) {
+      return fail(e.message && e.message.startsWith('Could not load') ? e.message : 'That file could not be read. Check that it is not password protected.');
+    }
+    const start = templateStart(book);
+    if (start === null) return mapStep(0);
+    if (start === '') return startStep();
+    preview(readTemplate(book, start), start);
+  }
+
+  function startStep() {
+    show(`<div class="modal-text">This looks like the weekly template, but it does not say which year it is. Pick the Monday of the first week.</div>
+      <input type="date" id="impStart" class="modal-input">${buttons('Continue', true)}`);
+    wire(() => { const v = el('impStart').value; if (v) preview(readTemplate(book, v), v); });
+  }
+
+  function mapStep(sheetIndex, keep) {
+    const table = tableOf(book[sheetIndex].rows);
+    if (!table) {
+      if (book.length > 1 && sheetIndex + 1 < book.length && !keep) return mapStep(sheetIndex + 1);
+      return fail('No table was found in that file.');
+    }
+    const g = keep || guess(table.heads);
+    const options = (chosen, none) => (none ? `<option value="-1">${none}</option>` : '') +
+      table.heads.map((h, i) => `<option value="${i}" ${i === chosen ? 'selected' : ''}>${safe(h)}</option>`).join('');
+    const field = (id, label, chosen, none) => `<label class="imp-field">${label}<select class="modal-input" id="${id}">${options(chosen, none)}</select></label>`;
+    show(`<div class="modal-text">Match your columns.</div>
+      ${book.length > 1 ? `<label class="imp-field">Sheet<select class="modal-input" id="impSheet">${book.map((s, i) => `<option value="${i}" ${i === sheetIndex ? 'selected' : ''}>${safe(s.name)}</option>`).join('')}</select></label>` : ''}
+      ${field('impDate', 'Date column', g.date, 'Choose a column')}
+      <label class="imp-field">Layout<select class="modal-input" id="impLayout">
+        <option value="long" ${g.layout === 'long' ? 'selected' : ''}>One row for each activity</option>
+        <option value="wide" ${g.layout === 'wide' ? 'selected' : ''}>One column for each activity</option></select></label>
+      <div id="impLong">${field('impName', 'Activity column', g.name, 'Choose a column')}${field('impHours', 'Hours column', g.hours, 'Choose a column')}${field('impCat', 'Category column', g.cat, 'None')}</div>
+      <div id="impWide"><div class="imp-field">Activity columns</div><div class="imp-checks">${table.heads.map((h, i) => `<label><input type="checkbox" value="${i}" ${g.wide.includes(i) ? 'checked' : ''}> ${safe(h)}</label>`).join('')}</div>
+        ${field('impSleep', 'Sleep column', g.sleep, 'None')}</div>
+      ${field('impNote', 'Notes column', g.note, 'None')}
+      <label class="imp-check"><input type="checkbox" id="impDayFirst" ${g.dayFirst ? 'checked' : ''}> Dates are written day first (31/12/2026)</label>
+      <div class="imp-warn" id="impMapError"></div>${buttons('Preview', true)}`);
+    const layout = () => { const long = el('impLayout').value === 'long'; el('impLong').style.display = long ? '' : 'none'; el('impWide').style.display = long ? 'none' : ''; };
+    el('impLayout').onchange = layout; layout();
+    if (el('impSheet')) el('impSheet').onchange = e => mapStep(+e.target.value);
+    wire(() => {
+      const long = el('impLayout').value === 'long';
+      const map = { layout: el('impLayout').value, date: +el('impDate').value, name: +el('impName').value, hours: +el('impHours').value,
+        cat: long ? +el('impCat').value : -1, sleep: long ? -1 : +el('impSleep').value, note: +el('impNote').value, dayFirst: el('impDayFirst').checked };
+      map.wide = [...document.querySelectorAll('.imp-checks input:checked')].map(i => +i.value).filter(i => i !== map.date && i !== map.sleep && i !== map.note);
+      if (map.date < 0) return void (el('impMapError').textContent = 'Choose the date column.');
+      if (long && (map.name < 0 || map.hours < 0)) return void (el('impMapError').textContent = 'Choose the activity and hours columns.');
+      if (!long && !map.wide.length && map.sleep < 0) return void (el('impMapError').textContent = 'Tick at least one activity column.');
+      preview(readMapped(table, map), null);
+    });
+  }
+
+  /* ── What the account already has ── */
+  async function myActivities() {
+    const { data: rows, error } = await _supabase.from('activities').select('id,name').eq('user_id', userId);
+    if (error) throw error;
+    return new Map((rows || []).map(a => [key(a.name), a.id]));
+  }
+  async function myDays(from, to) {
+    const found = new Map();
+    for (let page = 0; ; page++) {
+      const { data: rows, error } = await _supabase.from('daily_entries').select('entry_date,activity_hours,notes,sleep_hrs,total_hrs')
+        .eq('user_id', userId).gte('entry_date', from).lte('entry_date', to).order('entry_date', { ascending: true }).range(page * 500, page * 500 + 499);
+      if (error) throw error;
+      (rows || []).forEach(r => found.set(r.entry_date, r));
+      if (!rows || rows.length < 500) return found;
+    }
+  }
+  function clashes(dates, days, ids, existing) {
+    return dates.filter(iso => {
+      const have = existing.get(iso), want = days.get(iso);
+      if (!have) return false;
+      if (want.sleep != null && Number(have.sleep_hrs) > 0 && Number(have.sleep_hrs) !== want.sleep) return true;
+      return Object.entries(want.hours).some(([k, h]) => {
+        const old = Number((have.activity_hours || {})[ids.get(k)]);
+        return old > 0 && old !== h;
+      });
+    }).length;
+  }
+
+  async function preview(parsed, start) {
+    data = parsed;
+    show('<div class="modal-text">Comparing with your account…</div>');
+    const dates = [...data.days.keys()].sort();
+    let ids, existing = new Map();
+    try {
+      ids = await myActivities();
+      if (dates.length) existing = await myDays(dates[0], dates[dates.length - 1]);
+    } catch (e) { return fail('Could not check your account. Nothing was imported.'); }
+
+    const fresh = [...data.acts.entries()].filter(([k]) => !ids.has(k)).map(([, a]) => a);
+    const goals = data.goals.week != null || data.goals.sleep != null;
+    if (!dates.length && !fresh.length && !goals) return fail('No activities or hours were found in that file.');
+    const nights = dates.filter(d => data.days.get(d).sleep != null).length;
+    const clash = clashes(dates, data.days, ids, existing);
+    const future = dates.filter(d => d > ymd(new Date())).length;
+    if (data.skipped) data.notes.push(`${plural(data.skipped, 'cell')} will be skipped: not a number, or more than 16 hours of one activity (24 for sleep) in a day.`);
+    if (future) data.notes.push(`${plural(future, 'day')} in the file ${future === 1 ? 'is' : 'are'} in the future.`);
+
+    show(`${data.template ? `<label class="imp-field">First week starts (Monday)<input type="date" class="modal-input" id="impStart" value="${start}"></label>` : ''}
+      <div class="modal-text" id="impSummary">
+        <strong>${plural(dates.length, 'day')}</strong> with hours${dates.length ? `, ${dates[0]} to ${dates[dates.length - 1]}` : ''}.<br>
+        <strong>${plural(nights, 'night')}</strong> of sleep.<br>
+        <strong>${plural(fresh.length, 'new activity').replace(/ys$/, 'ies')}</strong>${fresh.length ? ': ' + fresh.map(a => safe(a.name) + (a.goal ? ` (${a.goal} h a week)` : '')).join(', ') : ''}.
+      </div>
+      ${data.notes.map(n => `<div class="imp-warn">${safe(n)}</div>`).join('')}
+      ${goals ? `<label class="imp-check"><input type="checkbox" id="impGoals"> Also use the file's goals: ${[data.goals.week != null ? `${data.goals.week} h a week` : '', data.goals.sleep != null ? `${data.goals.sleep} h of sleep a week` : ''].filter(Boolean).join(' and ')}</label>` : ''}
+      ${clash ? `<div class="modal-text" id="impClash"><strong>${plural(clash, 'day')}</strong> already ${clash === 1 ? 'has' : 'have'} different hours in the app.</div>
+        <label class="imp-check"><input type="radio" name="impMode" value="keep"> Keep what is in the app and only fill blanks</label>
+        <label class="imp-check"><input type="radio" name="impMode" value="file"> Use the file's hours for those days</label>` : ''}
+      <div class="imp-warn" id="impMapError"></div>${buttons('Import', true)}`);
+    if (el('impStart')) el('impStart').onchange = e => { const v = e.target.value; if (v) preview(readTemplate(book, v), v); };
+    wire(() => {
+      const picked = document.querySelector('input[name="impMode"]:checked');
+      if (clash && !picked) return void (el('impMapError').textContent = 'Choose what to do with those days.');
+      const useGoals = !!(el('impGoals') && el('impGoals').checked);
+      if (useGoals && isDirty) return void (el('impMapError').textContent = 'Save or discard your Settings changes first, or untick the goals.');
+      run(picked ? picked.value : 'keep', useGoals);
+    });
+  }
+
+  async function run(mode, useGoals) {
+    busy = true;
+    show('<div class="modal-text" id="impProgress">Importing… keep this page open.</div>');
+    let created = 0, saved = 0;
+    const refused = [];
+    try {
+      const ids = await myActivities();
+      for (const [k, a] of data.acts) {
+        if (ids.has(k)) continue;
+        const { data: row, error } = await _supabase.from('activities')
+          .insert({ user_id: userId, name: a.name, category: a.category || 'Other', weekly_goal_hrs: a.goal, active: true }).select().single();
+        if (error || !row) { refused.push(a.name); continue; }
+        ids.set(k, row.id);
+        created++;
+      }
+      const dates = [...data.days.keys()].sort();
+      // Read again right before writing, so nothing logged since the preview is lost
+      const existing = dates.length ? await myDays(dates[0], dates[dates.length - 1]) : new Map();
+      const writes = [];
+      dates.forEach(iso => {
+        const want = data.days.get(iso), have = existing.get(iso) || {};
+        const hours = { ...(have.activity_hours || {}) };
+        let sleep = Number(have.sleep_hrs) > 0 ? Number(have.sleep_hrs) : null;
+        let notes = have.notes || '', changed = false;
+        Object.entries(want.hours).forEach(([k, h]) => {
+          const id = ids.get(k);
+          if (!id) return;
+          const old = Number(hours[id]) || 0;
+          if (old !== h && (old === 0 || mode === 'file')) { hours[id] = h; changed = true; }
+        });
+        if (want.sleep != null && want.sleep !== sleep && (sleep === null || mode === 'file')) { sleep = want.sleep; changed = true; }
+        if (want.note && want.note !== notes && (!notes || mode === 'file')) { notes = want.note; changed = true; }
+        if (changed) writes.push({ user_id: userId, entry_date: iso, activity_hours: hours, notes, sleep_hrs: sleep,
+          total_hrs: tenth(Object.values(hours).reduce((s, v) => s + (parseFloat(v) || 0), 0)) });
+      });
+      for (let i = 0; i < writes.length; i += 200) {
+        const { error } = await _supabase.from('daily_entries').upsert(writes.slice(i, i + 200), { onConflict: 'user_id,entry_date' });
+        if (error) throw error;
+        saved += Math.min(200, writes.length - i);
+      }
+      if (useGoals) {
+        const row = { user_id: userId };
+        if (data.goals.week != null) row.weekly_goal_hrs = data.goals.week;
+        if (data.goals.sleep != null) row.weekly_sleep_goal_hrs = data.goals.sleep;
+        const { error } = await _supabase.from('user_settings').upsert(row, { onConflict: 'user_id' });
+        if (error) throw error;
+        await loadPreferences();
+      }
+    } catch (e) {
+      busy = false;
+      finished();
+      return fail(`The import stopped part way. ${plural(saved, 'day')} saved. It is safe to import the same file again.`);
+    }
+    busy = false;
+    finished();
+    show(`<div class="modal-text" id="impDone"><strong>Import finished.</strong><br>${plural(saved, 'day')} saved and ${plural(created, 'activity').replace(/ys$/, 'ies')} added.${refused.length ? `<br>Not added, because the name was refused: ${refused.map(safe).join(', ')}.` : ''}</div>
+      <div class="modal-actions"><button type="button" class="btn-secondary" id="impCancel">Close</button></div>`);
+    wire();
+  }
+
+  // Cached copies on other pages are now out of date
+  function finished() {
+    try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
+    loadActivities();
+  }
+
+  window.openImport = function () { book = data = null; chooseStep(); el('importOverlay').classList.add('show'); };
+  window.addEventListener('beforeunload', e => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+  el('importOverlay').addEventListener('click', e => { if (e.target === el('importOverlay')) close(); });
+})();
+</script>
+
 <script>
 /* Swipe left or right to move between the bottom tabs (only where the tab bar is shown) */
 (function () {
