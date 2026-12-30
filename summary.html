@@ -193,6 +193,9 @@
   .scope-pill.active { color: #07150c; background: var(--green-acc); box-shadow: 0 4px 16px rgba(46,204,113,0.28); }
   .scope-pill:focus-visible { outline: 2px solid var(--green-acc); outline-offset: 2px; }
 
+  .ph-toggles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 100%; }
+  .scope[hidden] { display: none; }
+
   /* ── Hero stat strip ── */
   .hero-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
   .hero-card {
@@ -390,7 +393,9 @@
     .nav-right .nav-link, .nav-right button:not(.btn-export) { display: none; }
     .shell { padding: 22px 16px 40px; }
     .ph-title { font-size: 1.7rem; }
+    .ph-toggles { width: 100%; }
     .scope { width: 100%; overflow-x: auto; }
+    #viewToggle .scope-pill { flex: 1; }
     .panel { padding: 20px 16px; }
     .hero-strip { gap: 10px; }
     .hero-card { padding: 15px 14px; }
@@ -629,7 +634,10 @@
         <h1 class="ph-title">Your time, accounted for</h1>
         <p class="ph-sub" id="phSub">Every hour you've logged since you started tracking, totaled by activity, by month, and by year.</p>
       </div>
-      <div class="scope" id="scopeToggle"><!-- pills injected --></div>
+      <div class="ph-toggles">
+        <div class="scope" id="viewToggle" role="group" aria-label="Logged or planned hours" hidden></div>
+        <div class="scope" id="scopeToggle"><!-- pills injected --></div>
+      </div>
     </div>
 
     <!-- Body (injected by render) -->
@@ -679,6 +687,7 @@
   let actById = {};
   let entries = [];             // {entry_date:'YYYY-MM-DD', activity_hours:{}, total_hrs}
   let scope = 'all';            // 'all' | '2026' | '2025' ...
+  let view = null;              // 'logged' | 'planned' | 'all'; null picks for you
   let weeklyGoal = DEFAULT_GOAL;
   let isDemo = false;
   let lastComputed = null;
@@ -813,7 +822,7 @@
 
   // Averages use only the nights that were logged, so a missed night does not count as zero sleep
   function sleepStats() {
-    const nights = loggedEntries().filter(e => inScope(e.entry_date) && parseFloat(e.sleep_hrs) > 0);
+    const nights = viewEntries().filter(e => inScope(e.entry_date) && parseFloat(e.sleep_hrs) > 0);
     const total = nights.reduce((s, e) => s + parseFloat(e.sleep_hrs), 0);
     const daily = nights.length ? total / nights.length : 0;
     return { nights: nights.length, span: sleepSpan(nights), total, daily, weekly: daily * 7 };
@@ -836,7 +845,7 @@
     return `
       <div class="panel" id="sleepPanel">
         <div class="panel-head"><div class="panel-title">Sleep</div></div>
-        <div class="panel-sub">Averages from logged nights only: ${s.nights} of ${s.span} night${s.span === 1 ? '' : 's'} logged. Sleep is not part of your productive hours.</div>
+        <div class="panel-sub">Averages from ${viewWord()} nights only: ${s.nights} of ${s.span} night${s.span === 1 ? '' : 's'} ${viewWord()}. Sleep is not part of your productive hours.</div>
         <div class="res-grid">
           <div class="res-card"><div class="res-label">Per night</div><div class="res-val">${hrs(s.daily)}<span>h</span></div></div>
           <div class="res-card"><div class="res-label">Per week</div><div class="res-val">${hrs(s.weekly)}<span>h</span></div></div>
@@ -847,7 +856,7 @@
 
   /* ════════════ Scope toggle ════════════ */
   function yearsPresent() {
-    const ys = new Set(loggedEntries().map(e => e.entry_date.slice(0, 4)));
+    const ys = new Set(viewEntries().map(e => e.entry_date.slice(0, 4)));
     return [...ys].sort().reverse();
   }
   function buildScopeToggle() {
@@ -858,34 +867,48 @@
       html += `<button class="scope-pill${scope===y?' active':''}" onclick="setScope('${y}')">${y}</button>`;
     });
     el.innerHTML = html;
+    buildViewToggle();
   }
   function setScope(s) {
     scope = s;
-    document.querySelectorAll('.scope-pill').forEach(p => p.classList.remove('active'));
-    [...document.querySelectorAll('.scope-pill')].find(p => p.textContent.trim() === (s === 'all' ? 'All-Time' : s))?.classList.add('active');
+    buildScopeToggle();
+    render();
+  }
+
+  // Only offered when something is planned
+  function buildViewToggle() {
+    const el = $('viewToggle');
+    el.hidden = !plannedEntries().length;
+    el.innerHTML = [['logged', 'Logged'], ['planned', 'Planned'], ['all', 'Both']].map(([v, label]) =>
+      `<button class="scope-pill${currentView() === v ? ' active' : ''}" data-view="${v}" aria-pressed="${currentView() === v}" onclick="setView('${v}')">${label}</button>`).join('');
+  }
+  function setView(v) {
+    view = v;
+    if (scope !== 'all' && !yearsPresent().includes(scope)) scope = 'all';
+    buildScopeToggle();
     render();
   }
 
   /* ════════════ Compute ════════════ */
-  // Future days are plans: shown on their own, never counted in totals
+  // Future days are plans: kept apart from what was logged unless both are asked for
+  function hasTime(e) { return parseFloat(e.sleep_hrs) > 0 || Object.values(e.activity_hours || {}).some(v => parseFloat(v) > 0); }
   function loggedEntries() { const today = ymd(new Date()); return entries.filter(e => e.entry_date <= today); }
-
-  function renderPlanned() {
-    const today = ymd(new Date());
-    const ahead = entries.filter(e => e.entry_date > today && inScope(e.entry_date));
-    const total = ahead.reduce((s, e) => s + Object.values(e.activity_hours).reduce((t, v) => t + (parseFloat(v) || 0), 0), 0);
-    if (total <= 0) return '';
-    const days = ahead.filter(e => Object.values(e.activity_hours).some(v => parseFloat(v) > 0)).length;
-    return `<div class="panel" id="plannedPanel" style="margin-bottom:18px;">
-        <div class="panel-head"><div class="panel-title">Planned ahead</div></div>
-        <div class="panel-sub" style="margin-bottom:0;">${hrs(total)} hours planned across ${days} upcoming day${days === 1 ? '' : 's'}. Not counted in the totals until each day arrives.</div>
-      </div>`;
+  function plannedEntries() { const today = ymd(new Date()); return entries.filter(e => e.entry_date > today && hasTime(e)); }
+  function currentView() {
+    const planned = plannedEntries().length;
+    if (!planned) return 'logged';
+    return view || (loggedEntries().some(hasTime) ? 'logged' : 'planned');
   }
+  function viewEntries() {
+    const v = currentView();
+    return v === 'logged' ? loggedEntries() : v === 'planned' ? plannedEntries() : loggedEntries().concat(plannedEntries());
+  }
+  function viewWord() { return currentView() === 'planned' ? 'planned' : currentView() === 'all' ? 'logged or planned' : 'logged'; }
 
   function inScope(dateStr) { return scope === 'all' ? true : dateStr.slice(0, 4) === scope; }
 
   function compute() {
-    const filtered = loggedEntries().filter(e => inScope(e.entry_date));
+    const filtered = viewEntries().filter(e => inScope(e.entry_date));
 
     // per-activity + category + monthly buckets
     const perAct = {};               // id -> hours
@@ -915,6 +938,9 @@
       const yEnd = parseDate(scope + '-12-31');
       endDate = (new Date() < yEnd) ? new Date() : yEnd;
     }
+    // planned days run past today, so the span runs to the last of them
+    const last = filtered.filter(hasTime).map(e => e.entry_date).sort().pop();
+    if (last && last > ymd(endDate)) endDate = parseDate(last);
     const weeks = firstDate ? weeksBetweenInclusive(firstDate, endDate) : 1;
     const days = firstDate ? Math.max(1, Math.round((endDate - firstDate) / 86400000) + 1) : 1;
 
@@ -939,7 +965,7 @@
 
     // yearly totals (always all years, for the YoY rail)
     const yearTotals = {};
-    loggedEntries().forEach(e => {
+    viewEntries().forEach(e => {
       const y = e.entry_date.slice(0, 4);
       const t = Object.values(e.activity_hours).reduce((s, v) => s + (parseFloat(v) || 0), 0);
       yearTotals[y] = (yearTotals[y] || 0) + t;
@@ -971,10 +997,15 @@
     lastComputed = c;
 
     // header copy
-    $('scopeEyebrow').textContent = scope === 'all' ? 'All-Time' : (scope === String(new Date().getFullYear()) ? scope + ' · Year to date' : scope);
+    const v = currentView();
+    const isCurYear = scope === String(new Date().getFullYear());
+    $('scopeEyebrow').textContent = (scope === 'all' ? 'All-Time' : (isCurYear && v === 'logged' ? scope + ' · Year to date' : scope))
+      + (v === 'planned' ? ' · Planned' : v === 'all' ? ' · Logged and planned' : '');
     if (c.firstDate) {
       const since = c.firstDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-      $('phSub').textContent = scope === 'all'
+      $('phSub').textContent = v === 'planned' ? `The hours you have planned from ${since}. None of them count as logged yet.`
+        : v === 'all' ? `Logged and planned hours together, starting ${since}.`
+        : scope === 'all'
         ? `Every hour you've logged since ${since} — totaled by activity, by month, and by year.`
         : `Your ${scope} time investment, totaled by activity and by month.`;
     }
@@ -982,7 +1013,6 @@
     if (c.totalProductive <= 0) { renderEmpty(); return; }
 
     const html = `
-      ${renderPlanned()}
       ${renderHero(c)}
       ${renderHighlights(c)}
       <div class="grid">
@@ -1027,10 +1057,9 @@
 
   function renderEmpty() {
     $('content').innerHTML = `
-      ${renderPlanned()}
       <div class="empty">
         <div class="empty-icon">&#9201;</div>
-        <h2>${scope === 'all' ? 'No history yet' : 'Nothing logged in ' + scope}</h2>
+        <h2>${scope === 'all' ? (currentView() === 'planned' ? 'No activity hours planned' : 'No history yet') : 'Nothing ' + viewWord() + ' in ' + scope}</h2>
         <p>${scope === 'all'
           ? 'Your summary builds itself as you log time. Add a few hours today and your totals, monthly chart, and yearly trends will start to fill in here.'
           : 'There are no entries in this year. Pick another range above, or head to Today to start logging.'}</p>
@@ -1051,7 +1080,7 @@
         <div class="hero-card">
           <div class="hc-label">Weekly average</div>
           <div class="hc-val">${hrs(c.weeklyAvgProductive)}<span>h/wk</span></div>
-          <div class="hc-sub">across ${c.weeks} week${c.weeks === 1 ? '' : 's'}${isCurYear ? ' this year' : ''}</div>
+          <div class="hc-sub">across ${c.weeks} week${c.weeks === 1 ? '' : 's'}${isCurYear && currentView() === 'logged' ? ' this year' : ''}</div>
         </div>
         <div class="hero-card">
           <div class="hc-label">Daily average</div>
@@ -1083,7 +1112,7 @@
         </div>
         ${bestMonthTxt ? `<span class="hl-sep"></span><div class="hl-item">Best month: <strong>${bestMonthTxt}</strong></div>` : ''}
         <span class="hl-sep"></span>
-        <div class="hl-item">Tracking <strong>${c.weeks}</strong> week${c.weeks === 1 ? '' : 's'} straight</div>
+        <div class="hl-item">${currentView() === 'logged' ? 'Tracking' : 'Covering'} <strong>${c.weeks}</strong> week${c.weeks === 1 ? '' : 's'}${currentView() === 'logged' ? ' straight' : ''}</div>
       </div>`;
   }
 
@@ -1203,7 +1232,7 @@
         </div>
         <div class="gauge-track"><div class="gauge-fill" data-w="${fillPct}"></div></div>
         <div class="gauge-labels">
-          <span>${hrs(c.weeklyAvgProductive)}h logged / wk avg</span>
+          <span>${hrs(c.weeklyAvgProductive)}h ${viewWord()} / wk avg</span>
           <span>goal ${hrs(weeklyGoal)}h</span>
         </div>
         <div class="res-grid">
@@ -1217,7 +1246,7 @@
           </div>
         </div>
         <div class="res-note">${outstanding >= 0
-          ? `On average you log ${hrs(c.weeklyAvgProductive)}h of your ${hrs(weeklyGoal)}h goal each week, leaving about ${hrs(outstanding)}h (${hrs(c.dailyOutstanding)}h/day) unaccounted for.`
+          ? `On average you ${currentView() === 'logged' ? 'log' : 'have'} ${hrs(c.weeklyAvgProductive)}h of your ${hrs(weeklyGoal)}h goal each week, leaving about ${hrs(outstanding)}h (${hrs(c.dailyOutstanding)}h/day) unaccounted for.`
           : `You're averaging ${hrs(c.weeklyAvgProductive)}h/week — ${hrs(Math.abs(outstanding))}h over your ${hrs(weeklyGoal)}h goal. Consider raising the bar.`}</div>
       </div>`;
   }
@@ -1286,7 +1315,7 @@
   function exportSummaryCSV() {
     if (!lastComputed) return;
     const c = lastComputed;
-    const label = scope === 'all' ? 'all-time' : scope;
+    const label = (scope === 'all' ? 'all-time' : scope) + (currentView() === 'logged' ? '' : currentView() === 'planned' ? '-planned' : '-logged-and-planned');
     const rows = [];
     rows.push(['dopaminediet.io summary', label]);
     rows.push([]);
@@ -1302,7 +1331,7 @@
     const sl = sleepStats();
     if (sl.nights) {
       rows.push([]);
-      rows.push(['Sleep nights logged', sl.nights]);
+      rows.push(['Sleep nights ' + viewWord(), sl.nights]);
       rows.push(['Nights since first logged', sl.span]);
       rows.push(['Sleep per night', sl.daily.toFixed(2)]);
       rows.push(['Sleep per week', sl.weekly.toFixed(2)]);
