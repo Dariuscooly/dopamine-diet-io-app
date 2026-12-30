@@ -15,7 +15,8 @@
   const { createClient } = supabase;
   const _supabase = createClient(
     'https://zfdxwqwzhzgcdorppcsi.supabase.co',
-    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-'
+    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-',
+    { auth: { experimental: { passkey: true } } }
   );
 </script>
 
@@ -542,6 +543,7 @@
   .jump-chip { height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--border); background: rgba(127,127,127,0.1); color: var(--text); font-family: var(--font-head); font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .jump-chip:hover { border-color: var(--green-acc); }
   .section { scroll-margin-top: 90px; }
+  .setting-row[hidden], #passkeyList[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -619,6 +621,16 @@
           <button class="btn-secondary" onclick="sendPasswordReset()">Send Reset Link</button>
         </div>
       </div>
+      <div class="setting-row" id="passkeyRow" hidden>
+        <div class="setting-info">
+          <div class="setting-label">Face ID Login</div>
+          <div class="setting-desc">Sign in with Face ID, Touch ID or your device passcode</div>
+        </div>
+        <div class="setting-control">
+          <button class="btn-secondary" id="passkeyAddBtn" onclick="addPasskey()">Set Up</button>
+        </div>
+      </div>
+      <div id="passkeyList" hidden></div>
     </div>
 
     <!-- WEEKLY GOALS -->
@@ -952,6 +964,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
     googlePhoto = googlePhotoFrom(session.user);
     resumeErase();
+    loadPasskeys();
     showPhoto(null);
     loadPhoto();   // not awaited, so the rest of the page never waits on it
     await Promise.all([loadActivities(), loadPreferences()]);
@@ -1250,6 +1263,56 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   }
 
   /* ════════════ Erase all data ════════════ */
+  /* ════════════ Face ID / passkeys ════════════ */
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function passkeysUsable() {
+    const h = window.location.hostname;
+    return !!window.PublicKeyCredential && (h === 'dopaminediet.io' || h.endsWith('.dopaminediet.io') || h === 'localhost' || h === '127.0.0.1');
+  }
+
+  async function loadPasskeys() {
+    if (!passkeysUsable()) return;
+    let data, error;
+    try { ({ data, error } = await _supabase.auth.passkey.list()); } catch (e) { error = e; }
+    if (error) return;   // not switched on for this project, so nothing is offered
+    $('passkeyRow').hidden = false;
+    const list = $('passkeyList');
+    list.hidden = !data.length;
+    list.innerHTML = data.map(k => `<div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">${esc(k.friendly_name || 'Passkey')}</div>
+          <div class="setting-desc">Added ${esc(new Date(k.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div>
+        </div>
+        <div class="setting-control"><button class="btn-secondary" data-passkey="${esc(k.id)}" onclick="removePasskey(this.dataset.passkey)">Remove</button></div>
+      </div>`).join('');
+    $('passkeyAddBtn').textContent = data.length ? 'Add Another' : 'Set Up';
+  }
+
+  async function addPasskey() {
+    const btn = $('passkeyAddBtn');
+    btn.disabled = true;
+    try {
+      const { error } = await _supabase.auth.registerPasskey();
+      if (error) throw error;
+      showToast('Face ID login is set up.', 'success');
+      await loadPasskeys();
+    } catch (err) {
+      const text = `${err?.name || ''} ${err?.code || ''} ${err?.message || ''}`;
+      showToast(/NotAllowed|abort|cancel/i.test(text) ? 'Face ID setup was cancelled.'
+        : /credential_exists|already/i.test(text) ? 'This device is already set up.'
+        : 'Could not set up Face ID. Please try again.', 'error');
+    }
+    btn.disabled = false;
+  }
+
+  async function removePasskey(id) {
+    if (!confirm('Remove this Face ID login?')) return;
+    const { error } = await _supabase.auth.passkey.delete({ passkeyId: id });
+    if (error) { showToast('Could not remove it. Please try again.', 'error'); return; }
+    showToast('Removed.', 'success');
+    await loadPasskeys();
+  }
+
   function detectProviders(user) {
     const am = user.app_metadata || {};
     let provs = Array.isArray(am.providers) ? am.providers.slice() : [];
