@@ -901,9 +901,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   async function init() {
     const { data: { session } } = await _supabase.auth.getSession();
     if (!session) {
-      // Returning from a Google re-auth (tokens still being processed) or an in-flight
-      // erase verification: don't bounce to login, let onAuthStateChange (SIGNED_IN) handle it.
-      if (window.location.hash.includes('access_token') || sessionStorage.getItem('cease_erase_intent_ts')) return;
+      sessionStorage.removeItem(ERASE_KEY);
       window.location.href = 'login.html'; return;
     }
 
@@ -911,10 +909,6 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     userEmail = session.user.email;
     userName  = session.user.user_metadata?.full_name || userEmail.split('@')[0];
     userProviders = detectProviders(session.user);
-
-    // Normal page load (not a fresh OAuth return) — drop any leftover erase intent
-    // so a cancelled Google verification can never trigger a delete later.
-    if (!window.location.hash.includes('access_token')) sessionStorage.removeItem('cease_erase_intent_ts');
 
     const initials = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
     $('avatarEl').textContent    = initials;
@@ -924,6 +918,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     $('accountMeta').textContent = `Free plan · Joined ${joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
 
     googlePhoto = googlePhotoFrom(session.user);
+    resumeErase();
     showPhoto(null);
     loadPhoto();   // not awaited, so the rest of the page never waits on it
     await Promise.all([loadActivities(), loadPreferences()]);
@@ -1162,6 +1157,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     }
   }
 
+  const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
   async function exportAllCSV() {
     const [{ data: entries }, { data: acts }] = await Promise.all([
       _supabase.from('daily_entries').select('entry_date,activity_hours,total_hrs,notes,sleep_hrs').eq('user_id', userId).order('entry_date', { ascending: true }),
@@ -1171,15 +1168,17 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const actMap = {};
     (acts || []).forEach(a => { actMap[a.id] = a; });
 
-    const rows = [['Date', 'Activity', 'Category', 'Hours', 'Notes']];
+    const rows = [['Date', 'Activity', 'Category', 'Hours', 'Notes', 'Status']];
+    const today = todayKey();
+    const status = d => d > today ? 'Planned' : 'Logged';
     (entries || []).forEach(entry => {
       Object.entries(entry.activity_hours || {}).forEach(([id, h]) => {
         if (parseFloat(h) > 0) {
           const act = actMap[id];
-          rows.push([entry.entry_date, act?.name || id, act?.category || '', h, entry.notes || '']);
+          rows.push([entry.entry_date, act?.name || id, act?.category || '', h, entry.notes || '', status(entry.entry_date)]);
         }
       });
-      if (parseFloat(entry.sleep_hrs) > 0) rows.push([entry.entry_date, 'Sleep', 'Sleep', entry.sleep_hrs, entry.notes || '']);
+      if (parseFloat(entry.sleep_hrs) > 0) rows.push([entry.entry_date, 'Sleep', 'Sleep', entry.sleep_hrs, entry.notes || '', status(entry.entry_date)]);
     });
 
     const csv  = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -1201,7 +1200,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
     const lines = [`dopaminediet.io — Full Export`, `User: ${userEmail}`, `Exported: ${new Date().toLocaleDateString()}`, ''];
     (entries || []).forEach(entry => {
-      lines.push(`── ${entry.entry_date} (${entry.total_hrs}h total) ──`);
+      lines.push(`── ${entry.entry_date} (${entry.total_hrs}h total)${entry.entry_date > todayKey() ? ' planned' : ''} ──`);
       Object.entries(entry.activity_hours || {}).forEach(([id, h]) => {
         if (parseFloat(h) > 0) lines.push(`  ${actMap[id] || id}: ${h}h`);
       });
@@ -1308,38 +1307,60 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     }
   }
 
-  // Google path: re-authenticate via Google, then erase on return
+  // Google path: sign in with Google again, then erase on return.
+  // Proof of that is a newer last_sign_in_at from the server. Coming back without signing in,
+  // for example with the back button, leaves it unchanged and nothing is erased.
+  const ERASE_KEY = 'cease_erase_intent';
+
+  async function serverUser() {
+    const { data, error } = await _supabase.auth.getUser();
+    return error ? null : data.user;
+  }
+
   async function confirmEraseWithGoogle() {
+    const failed = () => {
+      leaving = false;
+      sessionStorage.removeItem(ERASE_KEY);
+      showToast('Could not start Google verification.', 'error');
+    };
     try {
-      sessionStorage.setItem('cease_erase_intent_ts', String(Date.now()));
+      const before = await serverUser();
+      if (!before) return failed();
+      sessionStorage.setItem(ERASE_KEY, JSON.stringify({ at: Date.now(), user: before.id, signedIn: before.last_sign_in_at || '' }));
       leaving = true;   // this redirect is part of erasing, so no unsaved changes prompt
       const { error } = await _supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${BASE_URL}/settings.html` },
+        options: { redirectTo: `${BASE_URL}/settings.html`, queryParams: { prompt: 'select_account' } },
       });
-      if (error) {
-        leaving = false;
-        sessionStorage.removeItem('cease_erase_intent_ts');
-        showToast('Could not start Google verification.', 'error');
-      }
+      if (error) failed();
     } catch (err) {
-      leaving = false;
-      sessionStorage.removeItem('cease_erase_intent_ts');
-      showToast('Could not start Google verification.', 'error');
+      failed();
     }
   }
 
-  // Resume erase after a genuine Google re-auth. SIGNED_IN only fires on a fresh sign-in,
-  // never on a normal reload, so a cancelled verification can never reach this.
-  _supabase.auth.onAuthStateChange((event, session) => {
-    if (event !== 'SIGNED_IN' || !session || eraseStarted) return;
-    const ts = parseInt(sessionStorage.getItem('cease_erase_intent_ts') || '0', 10);
-    if (ts && (Date.now() - ts) < 5 * 60 * 1000) {
-      sessionStorage.removeItem('cease_erase_intent_ts');
-      userId    = session.user.id;
-      userEmail = session.user.email;
-      performErase();
+  // Runs once per page load. The request is used up whether or not it succeeds.
+  async function resumeErase() {
+    const raw = sessionStorage.getItem(ERASE_KEY);
+    if (!raw || eraseStarted) return;
+    sessionStorage.removeItem(ERASE_KEY);
+    let intent;
+    try { intent = JSON.parse(raw); } catch (e) { return; }
+    if (!intent || Date.now() - intent.at > 5 * 60 * 1000) return;
+    const user = await serverUser();
+    const signedInAgain = user && user.id === intent.user && user.last_sign_in_at
+      && Date.parse(user.last_sign_in_at) > (Date.parse(intent.signedIn) || 0);
+    if (!signedInAgain) {
+      showToast('Google verification was not completed. Nothing was erased.', 'error');
+      return;
     }
+    performErase();
+  }
+
+  // Back from Google without reloading the page
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted || !sessionStorage.getItem(ERASE_KEY)) return;
+    sessionStorage.removeItem(ERASE_KEY);
+    showToast('Google verification was not completed. Nothing was erased.', 'error');
   });
 
   // The actual deletion, shared by both paths
@@ -1759,7 +1780,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const clash = clashes(dates, data.days, ids, existing);
     const future = dates.filter(d => d > ymd(new Date())).length;
     if (data.skipped) data.notes.push(`${plural(data.skipped, 'cell')} will be skipped: not a number, or more than 16 hours of one activity (24 for sleep) in a day.`);
-    if (future) data.notes.push(`${plural(future, 'day')} in the file ${future === 1 ? 'is' : 'are'} in the future.`);
+    if (future) data.notes.push(`${plural(future, 'day')} in the file ${future === 1 ? 'is' : 'are'} in the future and will show as planned.`);
 
     show(`${data.template ? `<label class="imp-field">First week starts (Monday)<input type="date" class="modal-input" id="impStart" value="${start}"></label>` : ''}
       <div class="modal-text" id="impSummary">
