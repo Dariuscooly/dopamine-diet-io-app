@@ -3,44 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>Reset your password</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap');
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
   body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
   @media only screen and (max-width:600px) {
     .pad { padding-left:22px !important; padding-right:22px !important; }
     .h1 { font-size:25px !important; }
   }
+  @media (prefers-color-scheme: dark) {
+    .page { background-color:#060a14 !important; }
+    .card { background-color:#0c1120 !important; border-color:#1d2233 !important; }
+    .rule { border-color:#1d2233 !important; }
+    .t-text { color:#ffffff !important; }
+    .t-body { color:#c9cce0 !important; }
+    .t-muted { color:#8b8fae !important; }
+    .t-brand { color:#2ecc71 !important; }
+    .t-link { color:#7fe3a8 !important; }
+    .btn { background-color:#2ecc71 !important; }
+    .btn-text { color:#06240f !important; }
+    .banner-light { display:none !important; }
+    .banner-dark { display:block !important; max-height:none !important; }
+  }
 </style>
 </head>
-<body bgcolor="#060a14" style="margin:0;padding:0;background-color:#060a14;">
+<body class="page" bgcolor="#e9eef6" style="margin:0;padding:0;background-color:#e9eef6;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Choose a new password for your DopamineDiet.io account.</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#060a14" style="background-color:#060a14;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="page" bgcolor="#e9eef6" style="background-color:#e9eef6;">
 <tr><td align="center" style="padding:32px 12px;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
-  <tr><td style="padding:0 4px 18px;font-family:'Syne',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:800;letter-spacing:3px;color:#2ecc71;"><a href="https://dopaminediet.io" style="color:#2ecc71 !important;text-decoration:none !important;"><span style="color:#2ecc71 !important;text-decoration:none !important;">DOPAMINEDIET.IO</span></a></td></tr>
-  <tr><td bgcolor="#0c1120" style="background-color:#0c1120;border:1px solid #1d2233;border-radius:14px;overflow:hidden;">
+  <tr><td class="t-brand" style="padding:0 4px 18px;font-family:'Syne',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;font-weight:800;letter-spacing:3px;color:#17803f;"><a href="https://dopaminediet.io" class="t-brand" style="color:#17803f;text-decoration:none;"><span class="t-brand" style="color:#17803f;text-decoration:none;">DOPAMINEDIET.IO</span></a></td></tr>
+  <tr><td class="card" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #d4d9e2;border-radius:14px;overflow:hidden;">
+    <img class="banner-light" src="https://dopaminediet.io/email-nebula-light.jpg" width="558" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:13px 13px 0 0;">
+    <!--[if !mso]><!--><img class="banner-dark" src="https://dopaminediet.io/email-nebula.jpg" width="558" alt="" style="display:none;max-height:0;width:100%;height:auto;border:0;border-radius:13px 13px 0 0;"><!--<![endif]-->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-      <tr><td class="pad" valign="bottom" height="190" background="https://dopaminediet.io/email-nebula.jpg" bgcolor="#060a14" style="height:190px;padding:0 40px 16px;background-color:#060a14;background-image:url('https://dopaminediet.io/email-nebula.jpg');background-size:cover;background-position:center;border-radius:13px 13px 0 0;">
-        <h1 class="h1" style="margin:0;font-family:'Syne',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">Reset your password</h1>
-      </td></tr>
-      <tr><td class="pad" style="padding:18px 40px 0;">
-        <p style="margin:0 0 18px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9cce0;">We got a request to reset the password for <strong style="color:#ffffff;"><a href="mailto:{{ .Email }}" style="color:#ffffff !important;text-decoration:none !important;"><span style="color:#ffffff !important;text-decoration:none !important;">{{ .Email }}</span></a></strong>. Choose a new one to get back to tracking.</p><table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 28px;"><tr>
-<td bgcolor="#2ecc71" style="background-color:#2ecc71;border-radius:10px;">
-<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 30px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#06240f;text-decoration:none;">Choose a new password</a>
+      <tr><td class="pad" style="padding:14px 40px 0;">
+        <h1 class="h1 t-text" style="margin:0 0 16px;font-family:'Syne',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-0.5px;color:#111a2b;">Reset your password</h1>
+        <p class="t-body" style="margin:0 0 18px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#4a5262;">We got a request to reset the password for <strong class="t-text" style="color:#111a2b;"><a href="mailto:{{ .Email }}" class="t-text" style="color:#111a2b;text-decoration:none;"><span class="t-text" style="color:#111a2b;text-decoration:none;">{{ .Email }}</span></a></strong>. Choose a new one to get back to tracking.</p><table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 28px;"><tr>
+<td class="btn" bgcolor="#1a8747" style="background-color:#1a8747;border-radius:10px;">
+<a href="{{ .ConfirmationURL }}" class="btn-text" style="display:inline-block;padding:15px 30px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">Choose a new password</a>
 </td></tr></table>
       </td></tr>
       <tr><td class="pad" style="padding:6px 40px 30px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-top:1px solid #1d2233;padding-top:20px;">
-          <p style="margin:0 0 14px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#8b8fae;">This link works once and expires soon. If you did not ask for it, ignore this email and your password stays the same.</p>
-          <p style="margin:0 0 0px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8b8fae;">Button not working? Paste this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#7fe3a8;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td class="rule" style="border-top:1px solid #d4d9e2;padding-top:20px;">
+          <p class="t-muted" style="margin:0 0 14px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#667080;">This link works once and expires soon. If you did not ask for it, ignore this email and your password stays the same.</p>
+          <p class="t-muted" style="margin:0 0 0px;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#667080;">Button not working? Paste this link into your browser:<br><a href="{{ .ConfirmationURL }}" class="t-link" style="color:#17753d;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
         </td></tr></table>
       </td></tr>
     </table>
   </td></tr>
-  <tr><td style="padding:20px 4px 0;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#6c7090;">
+  <tr><td class="t-muted" style="padding:20px 4px 0;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#667080;">
     Track time. See your progress.<br>Feed the Shooter LLC &middot; Alpha
   </td></tr>
 </table>
