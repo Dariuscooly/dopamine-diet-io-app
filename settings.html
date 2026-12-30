@@ -652,6 +652,18 @@
       </div>
       <div class="setting-row">
         <div class="setting-info">
+          <div class="setting-label">Weekly Sleep Goal</div>
+          <div class="setting-desc">Target hours of sleep per week. Kept separate from your productive hours.</div>
+        </div>
+        <div class="setting-control">
+          <div class="goal-input-wrap">
+            <input class="goal-input" type="number" id="sleepGoalInput" value="56" min="0" max="168" step="1" oninput="markDirty()" />
+            <span class="goal-unit">hrs / wk</span>
+          </div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
           <div class="setting-label">Auto Save</div>
           <div class="setting-desc">Save time entries automatically while logging</div>
         </div>
@@ -1024,13 +1036,14 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     let prefs;
     const { data, error } = await _supabase
       .from('user_settings')
-      .select('weekly_goal_hrs, auto_save, reminder, email_notif')
+      .select('weekly_goal_hrs, weekly_sleep_goal_hrs, auto_save, reminder, email_notif')
       .eq('user_id', userId)
       .maybeSingle();
 
     if (!error && data) {
       prefs = {
         weeklyGoal: data.weekly_goal_hrs ?? 90,
+        sleepGoal:  data.weekly_sleep_goal_hrs ?? 56,
         autoSave:   data.auto_save     ?? true,
         reminder:   data.reminder      ?? false,
         emailNotif: data.email_notif   ?? false,
@@ -1040,6 +1053,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       const local = JSON.parse(localStorage.getItem(`cease_prefs_${userId}`) || '{}');
       prefs = {
         weeklyGoal: local.weeklyGoal ?? 90,
+        sleepGoal:  local.sleepGoal  ?? 56,
         autoSave:   local.autoSave   ?? true,
         reminder:   local.reminder   ?? false,
         emailNotif: local.emailNotif ?? false,
@@ -1047,6 +1061,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     }
 
     $('weeklyGoalInput').value    = prefs.weeklyGoal;
+    $('sleepGoalInput').value     = prefs.sleepGoal;
     $('autoSaveToggle').checked   = prefs.autoSave;
     $('reminderToggle').checked   = prefs.reminder;
     $('emailNotifToggle').checked = prefs.emailNotif;
@@ -1060,8 +1075,11 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
     const version = editVersion;
     const goal = parseInt($('weeklyGoalInput').value) || 90;
+    const sleepRaw = parseInt($('sleepGoalInput').value);
+    const sleepGoal = Number.isNaN(sleepRaw) ? 56 : Math.min(168, Math.max(0, sleepRaw));
     const prefs = {
       weeklyGoal:  goal,
+      sleepGoal,
       autoSave:    $('autoSaveToggle').checked,
       reminder:    $('reminderToggle').checked,
       emailNotif:  $('emailNotifToggle').checked,
@@ -1070,6 +1088,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const row = {
       user_id:         userId,
       weekly_goal_hrs: goal,
+      weekly_sleep_goal_hrs: sleepGoal,
       auto_save:       prefs.autoSave,
       reminder:        prefs.reminder,
       email_notif:     prefs.emailNotif,
@@ -1119,7 +1138,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   async function exportAllCSV() {
     const [{ data: entries }, { data: acts }] = await Promise.all([
-      _supabase.from('daily_entries').select('entry_date,activity_hours,total_hrs,notes').eq('user_id', userId).order('entry_date', { ascending: true }),
+      _supabase.from('daily_entries').select('entry_date,activity_hours,total_hrs,notes,sleep_hrs').eq('user_id', userId).order('entry_date', { ascending: true }),
       _supabase.from('activities').select('id,name,category').eq('user_id', userId),
     ]);
 
@@ -1134,6 +1153,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
           rows.push([entry.entry_date, act?.name || id, act?.category || '', h, entry.notes || '']);
         }
       });
+      if (parseFloat(entry.sleep_hrs) > 0) rows.push([entry.entry_date, 'Sleep', 'Sleep', entry.sleep_hrs, entry.notes || '']);
     });
 
     const csv  = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -1146,7 +1166,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   async function exportAllText() {
     const [{ data: entries }, { data: acts }] = await Promise.all([
-      _supabase.from('daily_entries').select('entry_date,activity_hours,total_hrs,notes').eq('user_id', userId).order('entry_date', { ascending: true }),
+      _supabase.from('daily_entries').select('entry_date,activity_hours,total_hrs,notes,sleep_hrs').eq('user_id', userId).order('entry_date', { ascending: true }),
       _supabase.from('activities').select('id,name').eq('user_id', userId),
     ]);
 
@@ -1159,6 +1179,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       Object.entries(entry.activity_hours || {}).forEach(([id, h]) => {
         if (parseFloat(h) > 0) lines.push(`  ${actMap[id] || id}: ${h}h`);
       });
+      if (parseFloat(entry.sleep_hrs) > 0) lines.push(`  Sleep: ${entry.sleep_hrs}h`);
       if (entry.notes) lines.push(`  Notes: ${entry.notes}`);
       lines.push('');
     });
