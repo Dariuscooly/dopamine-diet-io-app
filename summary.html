@@ -813,7 +813,7 @@
 
   // Averages use only the nights that were logged, so a missed night does not count as zero sleep
   function sleepStats() {
-    const nights = entries.filter(e => inScope(e.entry_date) && parseFloat(e.sleep_hrs) > 0);
+    const nights = loggedEntries().filter(e => inScope(e.entry_date) && parseFloat(e.sleep_hrs) > 0);
     const total = nights.reduce((s, e) => s + parseFloat(e.sleep_hrs), 0);
     const daily = nights.length ? total / nights.length : 0;
     return { nights: nights.length, span: sleepSpan(nights), total, daily, weekly: daily * 7 };
@@ -847,7 +847,7 @@
 
   /* ════════════ Scope toggle ════════════ */
   function yearsPresent() {
-    const ys = new Set(entries.map(e => e.entry_date.slice(0, 4)));
+    const ys = new Set(loggedEntries().map(e => e.entry_date.slice(0, 4)));
     return [...ys].sort().reverse();
   }
   function buildScopeToggle() {
@@ -867,10 +867,25 @@
   }
 
   /* ════════════ Compute ════════════ */
+  // Future days are plans: shown on their own, never counted in totals
+  function loggedEntries() { const today = ymd(new Date()); return entries.filter(e => e.entry_date <= today); }
+
+  function renderPlanned() {
+    const today = ymd(new Date());
+    const ahead = entries.filter(e => e.entry_date > today && inScope(e.entry_date));
+    const total = ahead.reduce((s, e) => s + Object.values(e.activity_hours).reduce((t, v) => t + (parseFloat(v) || 0), 0), 0);
+    if (total <= 0) return '';
+    const days = ahead.filter(e => Object.values(e.activity_hours).some(v => parseFloat(v) > 0)).length;
+    return `<div class="panel" id="plannedPanel" style="margin-bottom:18px;">
+        <div class="panel-head"><div class="panel-title">Planned ahead</div></div>
+        <div class="panel-sub" style="margin-bottom:0;">${hrs(total)} hours planned across ${days} upcoming day${days === 1 ? '' : 's'}. Not counted in the totals until each day arrives.</div>
+      </div>`;
+  }
+
   function inScope(dateStr) { return scope === 'all' ? true : dateStr.slice(0, 4) === scope; }
 
   function compute() {
-    const filtered = entries.filter(e => inScope(e.entry_date));
+    const filtered = loggedEntries().filter(e => inScope(e.entry_date));
 
     // per-activity + category + monthly buckets
     const perAct = {};               // id -> hours
@@ -924,7 +939,7 @@
 
     // yearly totals (always all years, for the YoY rail)
     const yearTotals = {};
-    entries.forEach(e => {
+    loggedEntries().forEach(e => {
       const y = e.entry_date.slice(0, 4);
       const t = Object.values(e.activity_hours).reduce((s, v) => s + (parseFloat(v) || 0), 0);
       yearTotals[y] = (yearTotals[y] || 0) + t;
@@ -967,6 +982,7 @@
     if (c.totalProductive <= 0) { renderEmpty(); return; }
 
     const html = `
+      ${renderPlanned()}
       ${renderHero(c)}
       ${renderHighlights(c)}
       <div class="grid">
@@ -1011,6 +1027,7 @@
 
   function renderEmpty() {
     $('content').innerHTML = `
+      ${renderPlanned()}
       <div class="empty">
         <div class="empty-icon">&#9201;</div>
         <h2>${scope === 'all' ? 'No history yet' : 'Nothing logged in ' + scope}</h2>

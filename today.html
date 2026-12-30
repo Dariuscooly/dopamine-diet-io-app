@@ -692,6 +692,7 @@
     html .topnav { background: #1a1a1a !important; }
     html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
   }
+  .day-rel span.is-planned { color: #818cf8; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -874,7 +875,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   let sleepHrs     = 0;    // hours slept, 0 = not logged. Never part of the total
   let todayEntryId = null; // existing entry row id if already saved today
   let userId       = null;
-  let todayStr     = '';   // YYYY-MM-DD (actual today; upper bound, no future logging)
+  let todayStr     = '';   // YYYY-MM-DD (actual today; later days are plans)
   let viewDate     = '';   // YYYY-MM-DD currently being edited (today by default, can be a past day)
   let targetDate   = '';   // day most recently asked for (ahead of viewDate while switching)
   let loadSeq      = 0;    // only the newest load request may touch the page
@@ -938,6 +939,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const a = new Date(iso + 'T12:00:00');
     const b = new Date(todayStr + 'T12:00:00');
     const days = Math.round((b - a) / 86400000);
+    if (days === -1) return 'Tomorrow · Planned';
+    if (days < 0) return `In ${-days} days · Planned`;
     return `${days} days ago`;
   }
 
@@ -950,15 +953,16 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     $('dayNavDate').textContent = formatDateLabel(viewDate);
     $('dayRel').textContent = relativeDayLabel(viewDate);
     $('todayJumpBtn').classList.toggle('hide', onToday);   // hide the jump pill when already on today
-    $('nextDayBtn').disabled = onToday;                    // can't log the future
+    const planned = viewDate > todayStr;                    // future days are plans
+    $('dayRel').classList.toggle('is-planned', planned);
     // Top-right chip (desktop)
     $('dateLabel').textContent = formatDateLabel(viewDate);
     // Dynamic labels
-    $('summaryLabel').textContent = onToday ? "Today's Summary" : "Day's Summary";
-    $('saveBtnLabel').textContent = onToday ? "Save Today's Entry" : "Save Entry";
+    $('summaryLabel').textContent = onToday ? "Today's Summary" : planned ? "Planned Day" : "Day's Summary";
+    $('saveBtnLabel').textContent = onToday ? "Save Today's Entry" : planned ? "Save Plan" : "Save Entry";
     // Keep the native picker in sync and bounded to today
     const dp = $('datePicker');
-    if (dp) { dp.value = viewDate; dp.max = todayStr; }
+    if (dp) dp.value = viewDate;
   }
 
   // Clear the form state before loading a different day's entry
@@ -1038,7 +1042,6 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   // Switch to a specific day (clamped to today), then load its saved entry
   async function setViewDate(iso) {
     if (!iso) return;
-    if (iso > todayStr) iso = todayStr;   // string compare is valid for YYYY-MM-DD
     targetDate = iso;
     const seq = ++loadSeq;                // cancels any load still in flight
     const wasReady = dayReady;
@@ -1065,7 +1068,6 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   // Step one day back/forward from the current day
   function changeDay(delta) {
     const next = shiftDate(targetDate, delta);
-    if (next > todayStr) return;          // guard against the future
     setViewDate(next);
   }
 
@@ -1079,7 +1081,6 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const dp = $('datePicker');
     if (!dp) return;
     dp.value = viewDate;
-    dp.max = todayStr;
     if (typeof dp.showPicker === 'function') {
       try { dp.showPicker(); return; } catch (e) { /* fall through to fallback */ }
     }
@@ -1258,7 +1259,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const pct = dayGoal > 0 ? Math.min(100, (logged / dayGoal) * 100) : 0;
 
     $('totalDisplay').innerHTML = `${logged.toFixed(2)} <span>hrs</span>`;
-    $('countDisplay').textContent = `${count} activit${count === 1 ? 'y' : 'ies'} logged${viewDate === todayStr ? ' today' : ''}`;
+    $('countDisplay').textContent = `${count} activit${count === 1 ? 'y' : 'ies'} ${viewDate > todayStr ? 'planned' : 'logged'}${viewDate === todayStr ? ' today' : ''}`;
     $('progressFill').style.width = `${pct}%`;
     $('progressLogged').textContent = `${logged.toFixed(1)}h logged`;
     $('progressGoal').textContent = dayGoal > 0 ? `${dayGoal.toFixed(1)}h daily goal` : 'no goal set';
@@ -1325,7 +1326,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     btn.classList.add('loading');
     const ok = await saveNow(true);
     btn.classList.remove('loading');
-    if (ok) showToast(viewDate === todayStr ? "Today's entry saved!" : "Entry saved!", 'success');
+    if (ok) showToast(viewDate === todayStr ? "Today's entry saved!" : viewDate > todayStr ? "Plan saved!" : "Entry saved!", 'success');
   }
 
   /* ── Persist to Supabase ── */
@@ -1430,7 +1431,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   function exportToText() {
     if (!dayReady) { showToast('This day has not loaded yet.', 'error'); return; }
-    const date  = formatDateLabel(todayStr);
+    const date  = formatDateLabel(viewDate) + (viewDate > todayStr ? ' (planned)' : '');
     const total = Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0);
     const lines = [`dopaminediet.io — ${date}`, `Total: ${total.toFixed(2)} hrs`, ''];
     activities.forEach(a => {
@@ -1444,7 +1445,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
-    a.href = url; a.download = `dopaminediet-${todayStr}.txt`; a.click();
+    a.href = url; a.download = `dopaminediet-${viewDate}.txt`; a.click();
     URL.revokeObjectURL(url);
     showToast('Text exported!', 'success');
   }
