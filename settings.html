@@ -1558,16 +1558,19 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   function readTemplate(book, firstWeek, startOverride) {
     const out = blank();
     out.template = true;
-    let gaps = false;
+    let gaps = false, firstTab = true;
     book.forEach(sheet => {
       const heads = weekHeaders(sheet.rows);
       if (!heads.length) { readSettingsTab(sheet.rows, out); return; }
-      const year = /^\s*(20\d\d)\s*$/.test(sheet.name) ? +sheet.name : +firstWeek.slice(0, 4);
       const [fy, fm, fd] = firstWeek.split('-').map(Number);
+      // The date shown in the preview sets the first weekly tab. Later tabs keep their own year
+      const chosen = firstTab;
+      const year = chosen ? fy : (/^\s*(20\d\d)\s*$/.test(sheet.name) ? +sheet.name : fy);
+      firstTab = false;
       let previous = null;
       heads.forEach((h, i) => {
         const label = clean(sheet.rows[h.r][h.c + 1]).match(/(\d{1,2})\/(\d{1,2})/);
-        let start = previous ? addDays(previous, 7) : (heads.length && year === fy ? makeDate(fy, fm, fd) : makeDate(year, +label?.[1], +label?.[2]));
+        let start = previous ? addDays(previous, 7) : (chosen ? makeDate(fy, fm, fd) : makeDate(year, +label?.[1], +label?.[2]));
         if (!start) return;
         // A later Monday written in the header wins, which covers a week missing from the sheet.
         // Repeated or earlier headers are ignored.
