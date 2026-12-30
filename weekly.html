@@ -602,6 +602,10 @@
     html[data-theme="light"] .topnav, html[data-theme="light"] .modal-card { background: #fff !important; }
   }
   .wk-grid tr.sleep-row td.col-act { text-transform: none; letter-spacing: normal; color: var(--text); font-weight: 500; }
+  .planned-note { color: #818cf8; font-size: 10.5px; font-weight: 600; text-transform: none; letter-spacing: normal; white-space: nowrap; }
+  .wk-grid td.col-planned { font-style: italic; color: #818cf8; background: rgba(129,140,248,0.07); }
+  .wk-grid td.col-planned.cell-z { color: rgba(129,140,248,0.35); }
+  .bar-col.is-planned .day-bar, .bar-col.is-planned .day-cap { opacity: 0.4; }
 </style>
 </head>
 <body>
@@ -958,27 +962,31 @@
     let weekTotal = 0;
     const perAct = {};         // id -> week hours
     const perCat = {};         // cat -> week hours
+    const plannedAct = {};     // id -> hours on future days, kept out of totals and scores
+    const todayKey = ymd(new Date());
 
     for (let i = 0; i < 7; i++) {
       const d = addDays(weekStart, i);
       const key = ymd(d);
       const ah = byDate[key] || {};
+      const planned = key > todayKey;
       const dayCat = {}; let dayTot = 0;
       Object.entries(ah).forEach(([id, raw]) => {
         const h = parseFloat(raw) || 0; if (h <= 0) return;
         const c = catOf(id);
         dayCat[c] = (dayCat[c] || 0) + h;
         dayTot += h;
+        if (planned) { plannedAct[id] = (plannedAct[id] || 0) + h; return; }
         perAct[id] = (perAct[id] || 0) + h;
         perCat[c] = (perCat[c] || 0) + h;
       });
-      weekTotal += dayTot;
-      days.push({ date: d, ymd: key, dow: DOW[i], total: dayTot, byCat: dayCat, byAct: ah });
+      if (!planned) weekTotal += dayTot;
+      days.push({ planned, date: d, ymd: key, dow: DOW[i], total: dayTot, byCat: dayCat, byAct: ah });
     }
 
     // activities to show: active ones + any archived id that has hours this week
     const shownIds = new Set(activities.filter(a => a.active !== false).map(a => a.id));
-    Object.keys(perAct).forEach(id => shownIds.add(id));
+    Object.keys(perAct).concat(Object.keys(plannedAct)).forEach(id => shownIds.add(id));
     const rows = [...shownIds].map(id => {
       const a = actById[id];
       return {
@@ -987,12 +995,14 @@
         category: catOf(id),
         goal: a ? (parseFloat(a.weekly_goal_hrs) || 0) : 0,
         total: perAct[id] || 0,
+        planned: plannedAct[id] || 0,
         perDay: days.map(dd => parseFloat(dd.byAct[id]) || 0),
         known: !!a,
       };
     }).sort((x, y) => y.total - x.total || x.name.localeCompare(y.name));
 
-    const daysLogged = days.filter(d => d.total > 0).length;
+    const daysLogged = days.filter(d => !d.planned && d.total > 0).length;
+    const plannedTotal = Object.values(plannedAct).reduce((s, h) => s + h, 0);
     const dailyAvg = weekTotal / 7;
     const scorePct = weeklyGoal > 0 ? (weekTotal / weeklyGoal) * 100 : 0;
     const score = Math.round(Math.min(100, scorePct));
@@ -1000,9 +1010,9 @@
     const topRow = rows.find(r => r.total > 0) || null;
 
     const sleep = days.map(d => sleepByDate[d.ymd] || 0);
-    const sleepTotal = sleep.reduce((s, h) => s + h, 0);
+    const sleepTotal = sleep.reduce((s, h, i) => s + (days[i].planned ? 0 : h), 0);
 
-    return { sleep, sleepTotal, days, weekTotal, perCat, rows, daysLogged, dailyAvg, score, scorePct, residual, topRow };
+    return { plannedTotal, sleep, sleepTotal, days, weekTotal, perCat, rows, daysLogged, dailyAvg, score, scorePct, residual, topRow };
   }
 
   function tierOf(score) {
@@ -1038,13 +1048,14 @@
     if (dw === 0) rel = 'This week';
     else if (dw === 1) rel = 'Last week';
     else if (dw > 1) rel = `${dw} weeks ago`;
-    else rel = 'Upcoming';
+    else if (dw === -1) rel = 'Next week · Planned';
+    else rel = `In ${-dw} weeks · Planned`;
     $('weekRel').textContent = rel;
     $('btnJump').classList.toggle('hide', dw === 0);
 
     // nav bounds: no future, stop at earliest data
-    $('btnNext').disabled = diffWeeks(weekStart, currentWeekStart) <= 0;
-    $('btnPrev').disabled = earliestWeekStart ? (weekStart <= earliestWeekStart) : true;
+    $('btnNext').disabled = weekStart >= latestWeek();
+    $('btnPrev').disabled = !earliestWeekStart || weekStart <= firstWeek();
 
     renderHero(W);
     renderChart(W);
@@ -1064,7 +1075,7 @@
 
     $('heroTotal').innerHTML = `${hrs(W.weekTotal)} <span>hrs</span>`;
     $('heroFill').style.width = `${fill}%`;
-    $('heroProgressLabel').innerHTML = `<b>${hrs(W.weekTotal)}h</b> of ${hrs(weeklyGoal)}h weekly goal`;
+    $('heroProgressLabel').innerHTML = `<b>${hrs(W.weekTotal)}h</b> of ${hrs(weeklyGoal)}h weekly goal` + (W.plannedTotal > 0 ? ` · <span class="planned-note">${hrs(W.plannedTotal)}h planned</span>` : '');
 
     $('stDays').innerHTML = `${W.daysLogged}<small>/7</small>`;
     $('stAvg').innerHTML = `${hrs(W.dailyAvg)}<small>h</small>`;
@@ -1074,7 +1085,7 @@
 
   function renderChart(W) {
     // legend (only categories present this week, in canonical order)
-    const present = CAT_ORDER.filter(c => (W.perCat[c] || 0) > 0);
+    const present = CAT_ORDER.filter(c => W.days.some(d => (d.byCat[c] || 0) > 0));
     $('chartLegend').innerHTML = present.map(c =>
       `<span class="lg-item"><span class="lg-dot" style="background:${CAT_HEX[c]}"></span>${c}</span>`
     ).join('');
@@ -1101,9 +1112,9 @@
         `<div class="tip-row"><span class="tip-dot" style="background:${CAT_HEX[c]}"></span><span class="tip-nm">${c}</span><span class="tip-v">${hrs(d.byCat[c])}h</span></div>`
       ).join('');
       const fullDate = d.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      bars += `<div class="bar-col${isToday ? ' is-today' : ''}">
+      bars += `<div class="bar-col${isToday ? ' is-today' : ''}${d.planned ? ' is-planned' : ''}">
           <div class="day-tip">
-            <div class="tip-head"><span>${fullDate}</span><span class="tip-tot">${hrs(d.total)}h</span></div>
+            <div class="tip-head"><span>${fullDate}${d.planned ? ' · Planned' : ''}</span><span class="tip-tot">${hrs(d.total)}h</span></div>
             ${d.total > 0 ? tipRows : '<div class="tip-empty">No hours logged.</div>'}
           </div>
           ${d.total > 0 ? `<div class="day-cap" style="bottom:calc(${barH}% + 3px)">${hrs(d.total)}</div>` : ''}
@@ -1122,7 +1133,7 @@
     });
 
     $('dailyChart').innerHTML = `<div class="bars-row">${bars}</div><div class="labels-row">${labels}</div>`;
-    $('chartEmptyNote').style.display = W.weekTotal > 0 ? 'none' : 'block';
+    $('chartEmptyNote').style.display = (W.weekTotal > 0 || W.plannedTotal > 0) ? 'none' : 'block';
   }
 
   function renderGrid(W) {
@@ -1132,7 +1143,7 @@
     // header
     let head = `<thead><tr><th class="col-act">Activity</th>`;
     W.days.forEach((d, i) => {
-      head += `<th class="${i === todayIdx ? 'col-today' : ''}">${d.dow}<br><span style="font-weight:400;opacity:0.6;">${d.date.getDate()}</span></th>`;
+      head += `<th class="${i === todayIdx ? 'col-today' : ''}">${d.dow}<br><span style="font-weight:400;opacity:0.6;">${d.date.getDate()}</span>${d.planned ? '<br><span class="planned-note">plan</span>' : ''}</th>`;
     });
     head += `<th class="col-total">Total</th><th class="col-goal">Goal</th></tr></thead>`;
 
@@ -1146,14 +1157,14 @@
       let cells = '';
       r.perDay.forEach((h, i) => {
         const isToday = i === todayIdx;
-        const cls = (h > 0 ? 'cell-v has-h' : 'cell-z') + (isToday ? ' col-today' : '');
+        const cls = (h > 0 ? 'cell-v has-h' : 'cell-z') + (isToday ? ' col-today' : '') + (W.days[i].planned ? ' col-planned' : '');
         cells += `<td class="${cls}">${h > 0 ? hrs(h) : '·'}</td>`;
       });
       const goalCell = r.goal > 0 ? `${hrs(r.goal)}h` : '—';
       body += `<tr>
         <td class="col-act"><div class="act-cell"><span class="ac-dot" style="background:${color}"></span><span class="ac-nm">${esc(r.name)}</span></div></td>
         ${cells}
-        <td class="col-total">${hrs(r.total)}</td>
+        <td class="col-total">${hrs(r.total)}${r.planned > 0 ? `<br><span class="planned-note">+${hrs(r.planned)}</span>` : ''}</td>
         <td class="col-goal">${goalCell}</td>
       </tr>`;
     });
@@ -1162,13 +1173,13 @@
     // footer: daily totals
     let foot = `<tfoot><tr><td class="col-act">Daily total</td>`;
     W.days.forEach((d, i) => {
-      foot += `<td class="${i === todayIdx ? 'col-today' : ''}">${d.total > 0 ? hrs(d.total) : '·'}</td>`;
+      foot += `<td class="${i === todayIdx ? 'col-today' : ''}${d.planned ? ' col-planned' : ''}">${d.total > 0 ? hrs(d.total) : '·'}</td>`;
     });
     const goalSum = W.rows.reduce((s, r) => s + (r.goal || 0), 0);
     foot += `<td class="foot-tot">${hrs(W.weekTotal)}</td><td class="col-goal">${goalSum > 0 ? hrs(goalSum) + 'h' : '—'}</td></tr>`;
     foot += `<tr class="sleep-row"><td class="col-act"><div class="act-cell"><span class="ac-dot" style="background:#818cf8"></span><span class="ac-nm">Sleep</span></div></td>`;
     W.sleep.forEach((h, i) => {
-      foot += `<td class="${i === todayIdx ? 'col-today' : ''}">${h > 0 ? hrs(h) : '·'}</td>`;
+      foot += `<td class="${i === todayIdx ? 'col-today' : ''}${W.days[i].planned ? ' col-planned' : ''}">${h > 0 ? hrs(h) : '·'}</td>`;
     });
     foot += `<td class="foot-tot">${hrs(W.sleepTotal)}</td><td class="col-goal">${sleepGoal > 0 ? hrs(sleepGoal) + 'h' : '—'}</td></tr></tfoot>`;
 
@@ -1176,8 +1187,9 @@
   }
 
   function renderGoals(W) {
+    const plan = r => r.planned > 0 ? ` <span class="planned-note">+${hrs(r.planned)}h planned</span>` : '';
     const withGoal = W.rows.filter(r => r.goal > 0);
-    const noGoal = W.rows.filter(r => r.goal <= 0 && r.total > 0);
+    const noGoal = W.rows.filter(r => r.goal <= 0 && (r.total > 0 || r.planned > 0));
     const ordered = [...withGoal, ...noGoal];
 
     if (ordered.length === 0) {
@@ -1192,7 +1204,7 @@
           <div class="goal-row-top">
             <span class="gr-dot" style="background:${color}"></span>
             <span class="gr-name">${esc(r.name)}</span>
-            <span class="gr-val"><b>${hrs(r.total)}h</b></span>
+            <span class="gr-val"><b>${hrs(r.total)}h</b>${plan(r)}</span>
             <span class="gr-pill none">no goal</span>
           </div>
           <div class="gr-track"><div class="gr-fill" style="width:0%;background:${color}"></div></div>
@@ -1208,7 +1220,7 @@
         <div class="goal-row-top">
           <span class="gr-dot" style="background:${color}"></span>
           <span class="gr-name">${esc(r.name)}</span>
-          <span class="gr-val"><b>${hrs(r.total)}</b> / ${hrs(r.goal)}h</span>
+          <span class="gr-val"><b>${hrs(r.total)}</b> / ${hrs(r.goal)}h${plan(r)}</span>
           <span class="gr-pill ${pillCls}">${pillTxt}</span>
         </div>
         <div class="gr-track"><div class="gr-fill ${pctRaw >= 100 ? 'over' : ''}" style="width:${fill}%;background:${color};color:${color}"></div></div>
@@ -1229,11 +1241,20 @@
   }
 
   /* ════════════ Interactions ════════════ */
+  // A year ahead for planning, or further if something is already planned there
+  function latestWeek() {
+    const dates = Object.keys(byDate).sort();
+    const planned = dates.length ? weekStartMonday(parseDate(dates[dates.length - 1])) : currentWeekStart;
+    const yearAhead = addDays(currentWeekStart, 52 * 7);
+    return planned > yearAhead ? planned : yearAhead;
+  }
+  // All logged weeks, and never later than this week
+  function firstWeek() { return earliestWeekStart < currentWeekStart ? earliestWeekStart : currentWeekStart; }
+
   function shiftWeek(n) {
     const next = addDays(weekStart, n * 7);
-    // guard: no future
-    if (diffWeeks(next, currentWeekStart) < 0) return;
-    if (n < 0 && earliestWeekStart && next < earliestWeekStart) return;
+    if (n > 0 && next > latestWeek()) return;
+    if (n < 0 && earliestWeekStart && next < firstWeek()) return;
     weekStart = next;
     render();
   }
@@ -1246,7 +1267,7 @@
   function exportWeekCSV() {
     if (!lastWeek) return;
     const W = lastWeek;
-    const header = ['Activity', 'Category', ...W.days.map(d => d.dow + ' ' + ymd(d.date)), 'Total', 'Goal'];
+    const header = ['Activity', 'Category', ...W.days.map(d => d.dow + ' ' + ymd(d.date) + (d.planned ? ' (planned)' : '')), 'Total', 'Goal'];
     const rows = [header];
     W.rows.forEach(r => {
       rows.push([r.name, r.category, ...r.perDay.map(h => hrs(h)), hrs(r.total), r.goal > 0 ? hrs(r.goal) : '']);

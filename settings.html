@@ -1157,6 +1157,8 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     }
   }
 
+  const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
   async function exportAllCSV() {
     const [{ data: entries }, { data: acts }] = await Promise.all([
       _supabase.from('daily_entries').select('entry_date,activity_hours,total_hrs,notes,sleep_hrs').eq('user_id', userId).order('entry_date', { ascending: true }),
@@ -1166,15 +1168,17 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const actMap = {};
     (acts || []).forEach(a => { actMap[a.id] = a; });
 
-    const rows = [['Date', 'Activity', 'Category', 'Hours', 'Notes']];
+    const rows = [['Date', 'Activity', 'Category', 'Hours', 'Notes', 'Status']];
+    const today = todayKey();
+    const status = d => d > today ? 'Planned' : 'Logged';
     (entries || []).forEach(entry => {
       Object.entries(entry.activity_hours || {}).forEach(([id, h]) => {
         if (parseFloat(h) > 0) {
           const act = actMap[id];
-          rows.push([entry.entry_date, act?.name || id, act?.category || '', h, entry.notes || '']);
+          rows.push([entry.entry_date, act?.name || id, act?.category || '', h, entry.notes || '', status(entry.entry_date)]);
         }
       });
-      if (parseFloat(entry.sleep_hrs) > 0) rows.push([entry.entry_date, 'Sleep', 'Sleep', entry.sleep_hrs, entry.notes || '']);
+      if (parseFloat(entry.sleep_hrs) > 0) rows.push([entry.entry_date, 'Sleep', 'Sleep', entry.sleep_hrs, entry.notes || '', status(entry.entry_date)]);
     });
 
     const csv  = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -1196,7 +1200,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
     const lines = [`dopaminediet.io — Full Export`, `User: ${userEmail}`, `Exported: ${new Date().toLocaleDateString()}`, ''];
     (entries || []).forEach(entry => {
-      lines.push(`── ${entry.entry_date} (${entry.total_hrs}h total) ──`);
+      lines.push(`── ${entry.entry_date} (${entry.total_hrs}h total)${entry.entry_date > todayKey() ? ' planned' : ''} ──`);
       Object.entries(entry.activity_hours || {}).forEach(([id, h]) => {
         if (parseFloat(h) > 0) lines.push(`  ${actMap[id] || id}: ${h}h`);
       });
@@ -1776,7 +1780,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const clash = clashes(dates, data.days, ids, existing);
     const future = dates.filter(d => d > ymd(new Date())).length;
     if (data.skipped) data.notes.push(`${plural(data.skipped, 'cell')} will be skipped: not a number, or more than 16 hours of one activity (24 for sleep) in a day.`);
-    if (future) data.notes.push(`${plural(future, 'day')} in the file ${future === 1 ? 'is' : 'are'} in the future.`);
+    if (future) data.notes.push(`${plural(future, 'day')} in the file ${future === 1 ? 'is' : 'are'} in the future and will show as planned.`);
 
     show(`${data.template ? `<label class="imp-field">First week starts (Monday)<input type="date" class="modal-input" id="impStart" value="${start}"></label>` : ''}
       <div class="modal-text" id="impSummary">
