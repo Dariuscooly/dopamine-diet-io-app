@@ -816,7 +816,17 @@
     const nights = entries.filter(e => inScope(e.entry_date) && parseFloat(e.sleep_hrs) > 0);
     const total = nights.reduce((s, e) => s + parseFloat(e.sleep_hrs), 0);
     const daily = nights.length ? total / nights.length : 0;
-    return { nights: nights.length, total, daily, weekly: daily * 7 };
+    return { nights: nights.length, span: sleepSpan(nights), total, daily, weekly: daily * 7 };
+  }
+
+  // Nights from the first logged one to today, or to Dec 31 for a past year
+  function sleepSpan(nights) {
+    if (!nights.length) return 0;
+    const dates = nights.map(e => e.entry_date).sort();
+    const today = ymd(new Date());
+    let end = (scope !== 'all' && scope < today.slice(0, 4)) ? scope + '-12-31' : today;
+    if (dates[dates.length - 1] > end) end = dates[dates.length - 1];
+    return Math.round((parseDate(end) - parseDate(dates[0])) / 86400000) + 1;
   }
 
   function renderSleepPanel() {
@@ -826,7 +836,7 @@
     return `
       <div class="panel" id="sleepPanel">
         <div class="panel-head"><div class="panel-title">Sleep</div></div>
-        <div class="panel-sub">Averages from ${s.nights} logged night${s.nights === 1 ? '' : 's'}. Sleep is not part of your productive hours.</div>
+        <div class="panel-sub">Averages from logged nights only: ${s.nights} of ${s.span} night${s.span === 1 ? '' : 's'} logged. Sleep is not part of your productive hours.</div>
         <div class="res-grid">
           <div class="res-card"><div class="res-label">Per night</div><div class="res-val">${hrs(s.daily)}<span>h</span></div></div>
           <div class="res-card"><div class="res-label">Per week</div><div class="res-val">${hrs(s.weekly)}<span>h</span></div></div>
@@ -1276,6 +1286,7 @@
     if (sl.nights) {
       rows.push([]);
       rows.push(['Sleep nights logged', sl.nights]);
+      rows.push(['Nights since first logged', sl.span]);
       rows.push(['Sleep per night', sl.daily.toFixed(2)]);
       rows.push(['Sleep per week', sl.weekly.toFixed(2)]);
       rows.push(['Weekly sleep goal', sleepGoal]);
