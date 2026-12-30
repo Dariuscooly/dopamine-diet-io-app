@@ -773,6 +773,21 @@
         <div class="skeleton" style="animation-delay:0.3s;"></div>
       </div>
 
+      <div class="notes-label">Sleep</div>
+      <div class="activity-row" id="sleepRow" style="margin-bottom:18px;">
+        <div class="act-info">
+          <div class="act-dot" style="background:#818cf8;box-shadow:0 0 6px #818cf866;"></div>
+          <div class="act-details">
+            <div class="act-name">Hours slept</div>
+            <div class="act-goal">Not counted in your total</div>
+          </div>
+        </div>
+        <div class="act-input-wrap">
+          <select class="act-select" id="sleepSelect" disabled onchange="onSleepChange()" aria-label="Hours slept"></select>
+          <div class="act-min-hint" id="sleepHint"></div>
+        </div>
+      </div>
+
       <div class="notes-label">Notes (optional)</div>
       <textarea class="notes-textarea" id="notesField" disabled placeholder="Evening catch-up workout. Finished Quran reading after Maghrib." rows="3"></textarea>
 
@@ -853,6 +868,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   let activities   = [];   // from DB: { id, name, category, weekly_goal_hrs }
   let activitiesLoaded = false; // fetched once per visit, not on every day change
   let entryValues  = {};   // activityId -> hours (float)
+  let sleepHrs     = 0;    // hours slept, 0 = not logged. Never part of the total
   let todayEntryId = null; // existing entry row id if already saved today
   let userId       = null;
   let todayStr     = '';   // YYYY-MM-DD (actual today; upper bound, no future logging)
@@ -946,6 +962,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   function resetEntryState() {
     todayEntryId = null;
     entryValues = {};
+    sleepHrs = 0;
     activities.forEach(a => { entryValues[a.id] = 0; });
     if ($('notesField')) $('notesField').value = '';
   }
@@ -954,6 +971,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
   function setDayReady(ready) {
     dayReady = ready;
     $('notesField').disabled = !ready;
+    $('sleepSelect').disabled = !ready;
     $('saveBtn').disabled = !ready;
     document.querySelectorAll('.act-select').forEach(el => { el.disabled = !ready; });
   }
@@ -981,6 +999,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
     const draw = (entry) => {
       resetEntryState();
       applyEntry(entry);
+      renderSleep();
       renderActivityList();
       updateSummary();
     };
@@ -1128,19 +1147,43 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
 
   // The parts of a saved row this page uses, in a fixed order so copies can be compared
   function pickEntry(row) {
-    return row ? { id: row.id, activity_hours: row.activity_hours, notes: row.notes } : null;
+    return row ? { id: row.id, activity_hours: row.activity_hours, notes: row.notes, sleep_hrs: row.sleep_hrs } : null;
   }
 
   function applyEntry(data) {
     if (!data) return;
     todayEntryId = data.id;
     // Merge saved values
+    sleepHrs = parseFloat(data.sleep_hrs) || 0;
     if (data.activity_hours && typeof data.activity_hours === 'object') {
       Object.entries(data.activity_hours).forEach(([id, hrs]) => {
         entryValues[id] = parseFloat(hrs) || 0;
       });
     }
     if (data.notes) $('notesField').value = data.notes;
+  }
+
+  /* ── Sleep ── */
+  function renderSleep() {
+    let html = '<option value="0">— hrs</option>';
+    for (let i = 1; i <= 240; i++) {
+      const v = (i / 10).toFixed(1);
+      html += `<option value="${v}">${v} h</option>`;
+    }
+    const sel = $('sleepSelect');
+    sel.innerHTML = html;
+    sel.value = sleepHrs > 0 ? sleepHrs.toFixed(1) : '0';
+    showSleepState();
+  }
+  function showSleepState() {
+    $('sleepSelect').classList.toggle('has-value', sleepHrs > 0);
+    $('sleepRow').classList.toggle('has-value', sleepHrs > 0);
+    $('sleepHint').textContent = sleepHrs > 0 ? hrsToMinHint(sleepHrs) : '';
+  }
+  function onSleepChange() {
+    sleepHrs = parseFloat($('sleepSelect').value) || 0;
+    showSleepState();
+    autoSave();
   }
 
   /* ── Render activity rows ── */
@@ -1292,6 +1335,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       entry_date:     viewDate,
       activity_hours: { ...entryValues },
       notes:          $('notesField').value.trim(),
+      sleep_hrs:      sleepHrs > 0 ? sleepHrs : null,
       total_hrs:      Object.values(entryValues).reduce((s, v) => s + (parseFloat(v) || 0), 0),
     };
 
@@ -1318,7 +1362,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       savedVersion = Math.max(savedVersion, version);
       writeCache('day_' + payload.entry_date, {
         activities,
-        entry: pickEntry({ id: data && data.id, activity_hours: payload.activity_hours, notes: payload.notes }),
+        entry: pickEntry({ id: data && data.id, activity_hours: payload.activity_hours, notes: payload.notes, sleep_hrs: payload.sleep_hrs }),
       });
       // Totals elsewhere are now out of date, so those pages load fresh instead
       try { ['weekly', 'summary'].forEach(n => sessionStorage.removeItem(cacheKey(n))); } catch (e) {}
@@ -1372,6 +1416,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       const h = entryValues[a.id] || 0;
       if (h > 0) rows.push([date, a.name, a.category, h.toFixed(1)]);
     });
+    if (sleepHrs > 0) rows.push([date, 'Sleep', 'Sleep', sleepHrs.toFixed(1)]);
     const csv = rows.map(r => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url  = URL.createObjectURL(blob);
@@ -1390,6 +1435,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, ''); //
       const h = entryValues[a.id] || 0;
       if (h > 0) lines.push(`${a.name}: ${h.toFixed(1)}h`);
     });
+    if (sleepHrs > 0) lines.push('', `Sleep: ${sleepHrs.toFixed(1)}h`);
     const notes = $('notesField').value.trim();
     if (notes) { lines.push(''); lines.push(`Notes: ${notes}`); }
 

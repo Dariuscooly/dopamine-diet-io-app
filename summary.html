@@ -748,11 +748,12 @@
     const cached = readCache('summary');
     if (cached) {
       ({ activities, entries, weeklyGoal } = cached);
+      if (cached.sleepGoal != null) sleepGoal = cached.sleepGoal;
       finishBoot();
     }
 
     const ok = (await Promise.all([loadActivities(), loadEntries(), loadGoal()])).every(Boolean);
-    const fresh = { activities, entries, weeklyGoal };
+    const fresh = { activities, entries, weeklyGoal, sleepGoal };
     if (ok && activities.length) writeCache('summary', fresh);
     else if (ok) sessionStorage.removeItem(cacheKey('summary'));   // everything was deleted
     if (!cached) finishBoot();
@@ -762,9 +763,10 @@
   async function loadGoal() {
     // weekly productive goal lives in user_settings (edited on the Settings page)
     const { data, error } = await _supabase
-      .from('user_settings').select('weekly_goal_hrs')
+      .from('user_settings').select('weekly_goal_hrs, weekly_sleep_goal_hrs')
       .eq('user_id', userId).maybeSingle();
     if (error) return false;
+    if (data && data.weekly_sleep_goal_hrs != null) sleepGoal = parseFloat(data.weekly_sleep_goal_hrs) || 0;
     if (data && parseFloat(data.weekly_goal_hrs) > 0) {
       weeklyGoal = parseFloat(data.weekly_goal_hrs);
       try { localStorage.setItem('cease_goal', String(weeklyGoal)); } catch (e) {}
@@ -792,7 +794,7 @@
 
   async function loadEntries() {
     const { data, error } = await _supabase
-      .from('daily_entries').select('entry_date, activity_hours, total_hrs')
+      .from('daily_entries').select('entry_date, activity_hours, total_hrs, sleep_hrs')
       .eq('user_id', userId).order('entry_date', { ascending: true });
     if (error) {
       if (error.code !== '42P01') showToast('Could not load history. Try again.', 'error');
@@ -802,8 +804,45 @@
       entry_date: e.entry_date,
       activity_hours: (e.activity_hours && typeof e.activity_hours === 'object') ? e.activity_hours : {},
       total_hrs: e.total_hrs,
+      sleep_hrs: e.sleep_hrs,
     }));
     return true;
+  }
+
+  let sleepGoal = 56;
+
+  // Averages use only the nights that were logged, so a missed night does not count as zero sleep
+  function sleepStats() {
+    const nights = entries.filter(e => inScope(e.entry_date) && parseFloat(e.sleep_hrs) > 0);
+    const total = nights.reduce((s, e) => s + parseFloat(e.sleep_hrs), 0);
+    const daily = nights.length ? total / nights.length : 0;
+    return { nights: nights.length, span: sleepSpan(nights), total, daily, weekly: daily * 7 };
+  }
+
+  // Nights from the first logged one to today, or to Dec 31 for a past year
+  function sleepSpan(nights) {
+    if (!nights.length) return 0;
+    const dates = nights.map(e => e.entry_date).sort();
+    const today = ymd(new Date());
+    let end = (scope !== 'all' && scope < today.slice(0, 4)) ? scope + '-12-31' : today;
+    if (dates[dates.length - 1] > end) end = dates[dates.length - 1];
+    return Math.round((parseDate(end) - parseDate(dates[0])) / 86400000) + 1;
+  }
+
+  function renderSleepPanel() {
+    const s = sleepStats();
+    if (!s.nights) return '';
+    const share = sleepGoal > 0 ? (s.weekly / sleepGoal) * 100 : 0;
+    return `
+      <div class="panel" id="sleepPanel">
+        <div class="panel-head"><div class="panel-title">Sleep</div></div>
+        <div class="panel-sub">Averages from logged nights only: ${s.nights} of ${s.span} night${s.span === 1 ? '' : 's'} logged. Sleep is not part of your productive hours.</div>
+        <div class="res-grid">
+          <div class="res-card"><div class="res-label">Per night</div><div class="res-val">${hrs(s.daily)}<span>h</span></div></div>
+          <div class="res-card"><div class="res-label">Per week</div><div class="res-val">${hrs(s.weekly)}<span>h</span></div></div>
+        </div>
+        ${sleepGoal > 0 ? `<div class="res-note">${pct(share)}% of your ${hrs(sleepGoal)}h weekly sleep goal.</div>` : ''}
+      </div>`;
   }
 
   /* ════════════ Scope toggle ════════════ */
@@ -938,6 +977,7 @@
         <div class="col-right">
           ${renderDonut(c)}
           ${renderResidual(c)}
+          ${renderSleepPanel()}
           ${renderYoY(c)}
           <button class="btn-export-lg" onclick="exportSummaryCSV()">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1242,6 +1282,15 @@
     rows.push(['Daily average', c.dailyAvgProductive.toFixed(2)]);
     rows.push(['Weekly goal', weeklyGoal]);
     rows.push(['Outstanding / week', c.weeklyOutstanding.toFixed(2)]);
+    const sl = sleepStats();
+    if (sl.nights) {
+      rows.push([]);
+      rows.push(['Sleep nights logged', sl.nights]);
+      rows.push(['Nights since first logged', sl.span]);
+      rows.push(['Sleep per night', sl.daily.toFixed(2)]);
+      rows.push(['Sleep per week', sl.weekly.toFixed(2)]);
+      rows.push(['Weekly sleep goal', sleepGoal]);
+    }
     rows.push([]);
     rows.push(['Month', 'Total Hours']);
     c.monthSeries.forEach(m => rows.push([m.key, m.total.toFixed(1)]));
@@ -1315,7 +1364,7 @@
       });
       if (Object.keys(ah).length) {
         const total = Object.values(ah).reduce((s, v) => s + v, 0);
-        entries.push({ entry_date: ymd(d), activity_hours: ah, total_hrs: Math.round(total * 10) / 10 });
+        entries.push({ entry_date: ymd(d), activity_hours: ah, total_hrs: Math.round(total * 10) / 10, sleep_hrs: 6.5 + (d.getDate() % 5) * 0.4 });
       }
     }
   }
