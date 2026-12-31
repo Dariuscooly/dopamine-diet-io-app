@@ -29,7 +29,7 @@
 
 ## Overview
 
-DopamineDiet.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. DopamineDiet.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and gamified over time.
+DopamineDiet.io is a personal productivity application built around a core insight: **most habit apps track completion, not investment**. Checking a box tells you nothing about how much time you actually spent. DopamineDiet.io treats time as the primary metric, how many hours you put into each area of your life, measured daily, rolled up weekly, summarized yearly, and scored week by week.
 
 The app is built for a narrow initial audience: structured, accountability-driven individuals who already track time manually (in Excel, notes, etc.) and want a clean, mobile-friendly interface to replace that workflow.
 
@@ -44,7 +44,8 @@ The app is built for a narrow initial audience: structured, accountability-drive
 | Push notification pressure | Optional, minimal notifications |
 | Social feeds | Private, personal data |
 | Generic categories | User-defined activities + categories |
-| No export | CSV + text export built in |
+| No export | CSV and text export, plus Excel and CSV import |
+| Needs a connection | Viewing and logging work offline |
 | No yearly view | Weekly + yearly + all-time summaries |
 | Light only | Light and dark themes |
 
@@ -56,16 +57,16 @@ The app is built for a narrow initial audience: structured, accountability-drive
 |---|---|
 | Frontend | Vanilla HTML, CSS, JavaScript |
 | Fonts | Syne (headings) + DM Sans (body) via Google Fonts |
-| Backend / Auth | Supabase (PostgreSQL + Auth + RLS) |
-| Auth Methods | Email/password, Google OAuth, Apple OAuth |
-| Database | PostgreSQL via Supabase |
-| Theming | CSS custom properties, light/dark with localStorage persistence |
+| Backend | Supabase: PostgreSQL with RLS, Auth, Storage, Edge Functions |
+| Sign in | Email and password, Google, passkeys (Face ID, Touch ID, device passcode) |
+| Email | Custom SMTP set in Supabase, templates kept in this repo |
+| Spreadsheet import | SheetJS, loaded only when importing |
+| Offline | Service worker (`sw.js`) and a local data layer (`offline.js`) |
+| Theming | CSS custom properties, light and dark, saved in `localStorage` |
 | Hosting (production) | GitHub Pages, deploys from `main` |
-| Hosting (staging) | Cloudflare Pages, deploys from `dev` (`cease-io-app.pages.dev`) |
-| Hosting (local) | Local static server (`127.0.0.1:8080`) |
-| Version Control | Git |
+| Hosting (staging) | Cloudflare Pages, deploys from `dev` |
 
-No build tools, no bundler, no framework. Intentionally kept simple so the focus stays on the product and data model rather than infrastructure. Every page is a standalone HTML file that loads the Supabase JS SDK from a CDN.
+No build tools, no bundler, no framework. Each page is one HTML file with its own CSS and JavaScript, and loads the Supabase JS SDK from a CDN. `offline.js` and `sw.js` are the only shared scripts.
 
 ---
 
@@ -73,145 +74,70 @@ No build tools, no bundler, no framework. Intentionally kept simple so the focus
 
 ```
 dopamine-diet-io-app/
-│
-├── index.html              # Landing / splash page
-├── login.html              # Login + forgot password
-├── signup.html             # Sign up + email verification
-├── reset-password.html     # Password reset (from email link)
-├── activity-setup.html     # Create and manage activities
-├── today.html              # Daily time entry + past-day backfill
-├── weekly.html             # Weekly progress view
-├── summary.html            # Monthly / yearly / all-time summary
-├── settings.html           # Account, theme, weekly goal, data
-│
-├── email_confirm.html      # Supabase email template (confirm signup)
-├── email_reset.html        # Supabase email template (password reset)
-│
+├── index.html                  # Landing page
+├── login.html                  # Sign in, Face ID, forgot password
+├── signup.html                 # Sign up and email verification
+├── reset-password.html         # Set a password (reset and invite links)
+├── activity-setup.html         # Create and manage activities
+├── today.html                  # Daily entry for any day
+├── weekly.html                 # Week view and weekly score
+├── summary.html                # Yearly and all-time totals
+├── settings.html               # Account, goals, display, import and export
+├── offline.js                  # Offline copy of data and the send queue
+├── sw.js                       # Service worker, lets pages open offline
+├── email_confirm.html          # Email template: confirm signup
+├── email_reset.html            # Email template: reset password
+├── email_invite.html           # Email template: invite
+├── email_password_changed.html # Email template: password changed
+├── email-nebula.jpg            # Email header picture, dark
+├── email-nebula-light.jpg      # Email header picture, light
+├── supabase/                   # SQL scripts and the invite-user function
+├── CNAME                       # Binds GitHub Pages to dopaminediet.io
 ├── README.md
-└── CONTRIBUTING.md         # Branch, PR, and release workflow
+└── CONTRIBUTING.md             # Branch, pull request and release workflow
 ```
-
-All application pages are implemented. `email_confirm.html` and `email_reset.html` are custom Supabase email templates, not routes in the app.
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                     Browser                         │
-│                                                     │
-│   ┌──────────┐  ┌──────────┐  ┌──────────────────┐  │
-│   │ login    │  │ signup   │  │ activity-setup   │  │
-│   │ .html    │  │ .html    │  │ .html            │  │
-│   └────┬─────┘  └────┬─────┘  └────────┬─────────┘  │
-│        │              │                 │             │
-│        └──────────────┴─────────────────┘             │
-│                       │                              │
-│              ┌─────────▼──────────┐                  │
-│              │  today.html        │                  │
-│              │  (Daily Entry)     │                  │
-│              └─────────┬──────────┘                  │
-│                        │                             │
-│        ┌───────────────┼───────────────┐             │
-│        ▼               ▼               ▼             │
-│   weekly.html    summary.html    settings.html       │
-│                                                     │
-│   (top nav on desktop, bottom tab bar on mobile)    │
-│                                                     │
-└────────────────────────┬────────────────────────────┘
-                         │ Supabase JS SDK (REST)
-                         ▼
-┌─────────────────────────────────────────────────────┐
-│                   Supabase                          │
-│                                                     │
-│   ┌──────────────┐     ┌──────────────────────────┐  │
-│   │  Auth        │     │  PostgreSQL               │  │
-│   │              │     │                          │  │
-│   │  - Email     │     │  ┌────────────────────┐  │  │
-│   │  - Google    │     │  │ auth.users         │  │  │
-│   │  - Apple     │     │  ├────────────────────┤  │  │
-│   │              │     │  │ activities         │  │  │
-│   └──────────────┘     │  ├────────────────────┤  │  │
-│                        │  │ daily_entries      │  │  │
-│                        │  ├────────────────────┤  │  │
-│                        │  │ user_settings      │  │  │
-│                        │  └────────────────────┘  │  │
-│                        └──────────────────────────┘  │
-└─────────────────────────────────────────────────────┘
+Browser
+  login / signup / reset-password
+  activity-setup
+  today  <->  weekly  <->  summary  <->  settings
+       |
+       |  offline.js  (keeps a copy of your data, holds unsent days)
+       |  sw.js       (keeps the pages and libraries)
+       v
+Supabase
+  Auth            email, Google, passkeys
+  PostgreSQL      activities, daily_entries, user_settings (row level security)
+  Storage         private profile pictures
+  Edge Function   invite-user
 ```
 
-The weekly and summary views are computed client-side. They query all of a user's `daily_entries` rows and aggregate them by date in the browser, so there is no separate rollup table to keep in sync. Any entry that is added or edited (including a backfilled past day) automatically flows into both views on the next load.
+Weekly and summary views are computed in the browser from a user's `daily_entries`, so there is no rollup table to keep in sync.
 
 ---
 
 ## Database Schema
 
-### `activities`
-Stores the user's habits and weekly goals.
+Every table has row level security, so a user can only reach their own rows.
 
-```sql
-create table activities (
-  id               uuid      default gen_random_uuid() primary key,
-  user_id          uuid      references auth.users(id) on delete cascade,
-  name             text      not null,
-  category         text,                        -- Spiritual | Physical | Career | Learning | Other
-  weekly_goal_hrs  numeric,                     -- target hours per week
-  active           boolean   default true,      -- inactive = hidden from entry form
-  created_at       timestamptz default now()
-);
+| Table | Columns |
+|---|---|
+| `activities` | `id`, `user_id`, `name`, `category`, `weekly_goal_hrs`, `active`, `created_at` |
+| `daily_entries` | `id`, `user_id`, `entry_date`, `activity_hours` (JSON), `total_hrs`, `sleep_hrs`, `notes`, `created_at` |
+| `user_settings` | `user_id`, `weekly_goal_hrs` (default 90), `weekly_sleep_goal_hrs` (default 56), `auto_save`, `reminder`, `email_notif`, `updated_at` |
 
-alter table activities enable row level security;
-create policy "Users manage own activities" on activities
-  for all using (auth.uid() = user_id);
-```
-
-### `daily_entries`
-One row per user per day. Activity hours stored as JSONB keyed by activity ID.
-
-```sql
-create table daily_entries (
-  id               uuid      default gen_random_uuid() primary key,
-  user_id          uuid      references auth.users(id) on delete cascade,
-  entry_date       date      not null,
-  activity_hours   jsonb     default '{}',      -- { "activity_id": 1.5, ... }
-  notes            text,
-  total_hrs        numeric   default 0,
-  created_at       timestamptz default now(),
-  unique(user_id, entry_date)
-);
-
-alter table daily_entries enable row level security;
-create policy "Users manage own entries" on daily_entries
-  for all using (auth.uid() = user_id);
-```
-
-### `user_settings`
-One row per user. Holds account-level preferences such as the overall weekly productivity goal.
-
-```sql
-create table user_settings (
-  user_id          uuid      primary key references auth.users(id) on delete cascade,
-  weekly_goal_hrs  numeric   default 90         -- overall weekly productivity target
-);
-
-alter table user_settings enable row level security;
-create policy "Users manage own settings" on user_settings
-  for all using (auth.uid() = user_id);
-```
-
-### Entity Relationship
+`daily_entries` has one row per user per date. The full setup SQL is under [Environment Setup](#environment-setup).
 
 ```
 auth.users
-    │
-    ├── 1:1 ──► user_settings
-    │
-    ├── 1:many ──► activities
-    │                  │
-    │                  │ activity_hours JSONB references activity.id
-    │                  ▼
-    └── 1:many ──► daily_entries
+    ├── 1:1    user_settings
+    ├── 1:many activities
+    └── 1:many daily_entries   (activity_hours keys are activity ids)
 ```
 
 ---
@@ -219,45 +145,10 @@ auth.users
 ## User Flow
 
 ```
-New User
-    │
-    ▼
-signup.html
-    │
-    ├── Fill: name, email, password
-    │
-    ▼
-[Supabase sends confirmation email]
-    │
-    ▼
-[User clicks "Confirm your mail"]
-    │
-    ▼
-login.html
-    │
-    ├── checkExistingSession() runs on load
-    │
-    ▼
-redirectAfterLogin()
-    │
-    ├── count(activities) == 0 ──► activity-setup.html
-    │                                     │
-    │                                     ├── Add activities + weekly goals
-    │                                     │
-    │                                     ▼
-    │                               today.html
-    │
-    └── count(activities) >= 1 ──► today.html
-                                         │
-                                         ├── Log time per activity (dropdown)
-                                         ├── Notes field
-                                         ├── Auto-save (debounced) + manual save
-                                         ├── Live summary panel
-                                         ├── Step / pick any past day to backfill
-                                         │
-                       ┌─────────────────┼─────────────────┐
-                       ▼                 ▼                 ▼
-                  weekly.html       summary.html      settings.html
+signup -> confirm by email -> login
+login  -> no activities yet?  activity-setup -> today
+       -> otherwise           today
+today <-> weekly <-> summary <-> settings
 ```
 
 ---
@@ -265,65 +156,51 @@ redirectAfterLogin()
 ## Pages & Features
 
 ### `login.html`
-- Email/password login via Supabase `signInWithPassword`
-- Google + Apple OAuth via `signInWithOAuth`
-- Unverified email warning banner with resend link
-- Forgot password flow to email to `reset-password.html`
-- `checkExistingSession()` on load, handles auto-session from email verification link
-- Smart redirect: 0 activities to `activity-setup.html`, 1+ to `today.html`
+- Email and password, Google, or Face ID (passkey)
+- Unverified email notice with a resend link
+- Forgot password
+- Sends new users to activity setup and returning users to Today
 
 ### `signup.html`
-- Full name, email, password, confirm password
-- Password strength meter (4 levels)
-- Real-time field validation
-- Supabase `signUp` with `emailRedirectTo: login.html`
-- Email verification pending state with 60s resend countdown
-- Google + Apple OAuth
-
-### `reset-password.html`
-- Reached from the password-reset email link
-- Validates the recovery session, then `supabase.auth.updateUser({ password })`
-- Redirects back to `login.html` on success
+- Name, email and password with a strength meter
+- Email verification, or Google
 
 ### `activity-setup.html`
-- Add activities with name, category, weekly goal, active/inactive status
-- Category color tied to category (not a custom color picker): Spiritual purple, Physical orange, Career blue, Learning yellow, Other slate
-- Full CRUD: add, edit (inline), delete, toggle active
-- Reads/writes the `activities` table with RLS
-- Returning users see "Manage Activities" with a Today shortcut; first-time users see a Continue button to `today.html` (only once at least 1 activity exists)
+- Add, edit, delete and switch activities on or off
+- Categories: Spiritual, Physical, Career, Learning, Other
+- Weekly goal per activity
+- Inappropriate names are refused, in the page and in the database
 
 ### `today.html`
-- Loads active activities from `activities` for the current user
-- Dropdown input per activity: 0.1 to 16.0 in 0.1 steps
-- Live minute hint below each dropdown (0.1 = 6 min, 0.5 = 30 min, etc.)
-- Row highlights green when a value is entered
-- Optional notes field
-- Auto-save debounced after any change, plus a manual save button
-- Summary panel (sticky on desktop): total hrs, count, progress bar vs daily goal, hours remaining, breakdown list
-- Quick export: CSV and plain text download
-- Reads/writes `daily_entries` via insert/update (upsert by user + date)
-- **Day navigator (backfill):** prev/next arrows step through days, or tap the date to open a native date picker, to log or edit any past day if you forgot to record it. The view is capped at today (no future entries). A green "Today" pill jumps back to the current day, and the relative label reads Today / Yesterday / N days ago. The navigator mirrors the weekly page's week navigator. Labels such as the summary heading and save button update to reflect whether you are on today or a past day. Backfilled entries automatically appear in the weekly and summary views.
+- Hours per activity, sleep hours and notes
+- Auto save, with a manual save button
+- Any day can be opened with the arrows or the calendar
+- Future days are labelled **Planned**
+- Text and CSV export
 
 ### `weekly.html`
-- Week navigator: prev/next arrows flank the centered week range, with a "Jump to this week" pill and a relative label (This week / Last week / N weeks ago); next is disabled on the current week and prev stops at the earliest week that has data
-- Weekly gauge showing total hours logged vs the overall weekly goal
-- Bar chart of daily totals across the week
-- Per-activity grid: hours logged vs each activity's weekly goal
-- Residual / unaccounted time vs the weekly productivity target
-- Aggregates all `daily_entries` client-side by week
+- Weekly score from 0 to 100, with Gold, Silver and Bronze weeks
+- Daily chart, activity grid, sleep row and goal progress
+- Planned days are marked and are not counted in totals or the score
 
 ### `summary.html`
-- All-time and yearly totals, with year tabs for each year that has data
-- Monthly chart of hours over the year
-- Category breakdown of where time goes
-- Averages and trends derived from the full `daily_entries` history
-- Aggregates all `daily_entries` client-side, no rollup table
+- All-time and yearly totals, monthly chart, category breakdown, sleep
+- **Logged**, **Planned** and **Both** views when something is planned
+- CSV export
 
 ### `settings.html`
-- Light/dark theme toggle (persisted, applied before paint to avoid a flash)
-- Overall weekly productivity goal (stored in `user_settings`, default 90)
-- Account information and sign out
-- Data and export controls
+- Profile picture (Google photo by default), password reset and Face ID setup
+- Weekly productivity and sleep goals
+- Light or dark theme, auto save
+- Export, and import from Excel or CSV with a preview
+- Invite a friend by email
+- Erase all data, confirmed by password or Google
+
+### Sessions
+Signed-in pages sign out after 15 minutes without activity, with a warning first. The timer pauses while offline.
+
+### Offline
+After one visit with a connection, the app opens without one. Hours, sleep and notes can be logged for any day and are sent when the connection returns. If the same day changed elsewhere, both changes are kept, and the offline value wins where both changed the same field. Activities, import, photos, invites and erasing need a connection.
 
 ---
 
@@ -353,8 +230,15 @@ login.html
         └── success, redirectAfterLogin()
         └── "Email not confirmed", show warning banner + resend link
 
-OAuth (Google / Apple)
-──────────────────────
+Passkey (Face ID)
+─────────────────
+settings.html
+  └── supabase.auth.registerPasskey()
+login.html
+  └── supabase.auth.signInWithPasskey()
+
+OAuth (Google)
+──────────────
   └── supabase.auth.signInWithOAuth({ provider, options: { redirectTo: login.html } })
         └── OAuth completes, redirected to login.html
               └── checkExistingSession() detects session
@@ -390,7 +274,9 @@ The full activity list and names are always resolved from the `activities` table
 
 ### Weekly goal
 
-The overall weekly productivity target lives in `user_settings.weekly_goal_hrs` (default 90) and drives the weekly gauge and the residual / unaccounted-time calculations. Per-activity weekly goals live on each `activities` row.
+Dates are stored as local `YYYY-MM-DD` values, and weeks start on Monday. Entries dated after today are plans: they count once their date arrives. Sleep is kept apart from productive hours.
+
+The overall weekly productivity target lives in `user_settings.weekly_goal_hrs` (default 90), and drives the weekly gauge and the residual / unaccounted-time calculations. Per-activity weekly goals live on each `activities` row.
 
 ---
 
@@ -476,11 +362,16 @@ Create a project at [supabase.com](https://supabase.com). Note your:
 In **Authentication, Sign In / Providers**:
 - Enable Email provider
 - Enable "Confirm email" toggle
-- Enable Google and/or Apple if using OAuth
+- Enable Google if using it
+
+In **Authentication, Passkeys** (for Face ID):
+- Turn passkeys on
+- Relying Party ID: your domain, for example `dopaminediet.io`
+- Origins: every address on that domain that serves the app
 
 In **Authentication, URL Configuration**:
 - Site URL: the production URL (`https://dopaminediet.io`). This is the fallback when a redirect target is not on the allow list.
-- Redirect URLs: wildcard entries covering every environment: `https://dopaminediet.io/**`, `https://www.dopaminediet.io/**`, `https://dariuscooly.github.io/cease-io-app/**` (legacy address from before the domain and repo rename), `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
+- Redirect URLs: wildcard entries covering every environment: `https://dopaminediet.io/**`, `https://www.dopaminediet.io/**`, `https://test.dopaminediet.io/**`, `https://dariuscooly.github.io/cease-io-app/**` (legacy address from before the domain and repo rename), `https://cease-io-app.pages.dev/**`, `https://*.cease-io-app.pages.dev/**`, `http://localhost:8080/**`, and `http://127.0.0.1:8080/**`
 
 ### 3. Database Tables
 
@@ -524,11 +415,26 @@ create table user_settings (
 alter table user_settings enable row level security;
 create policy "Users manage own settings" on user_settings
   for all using (auth.uid() = user_id);
+
+-- Sleep and preference columns
+alter table daily_entries
+  add column sleep_hrs numeric check (sleep_hrs >= 0 and sleep_hrs <= 24);
+alter table user_settings
+  add column weekly_sleep_goal_hrs numeric default 56
+    check (weekly_sleep_goal_hrs >= 0 and weekly_sleep_goal_hrs <= 168),
+  add column auto_save boolean default true,
+  add column reminder boolean default false,
+  add column email_notif boolean default false,
+  add column updated_at timestamptz default now();
 ```
+
+Then run `supabase/activity-name-filter.sql` and `supabase/avatars.sql`. `supabase/sleep-tracking.sql` is already covered above.
+
+To enable invites, deploy `supabase/functions/invite-user` with JWT verification off (the function checks the session itself) and list your site addresses in its allowed origins.
 
 ### 4. Wire the Supabase client
 
-In every HTML file, set the project URL and publishable key:
+In each HTML file that creates a client, set the project URL and publishable key. Keep the options argument that is already there. `offline.js` also names the project's sign in storage key, so update it for a different project.
 
 ```js
 const { createClient } = supabase;
@@ -547,11 +453,13 @@ The app is a set of static files served from two environments:
 | Environment | URL | Source | Updates when |
 |---|---|---|---|
 | Production | `https://dopaminediet.io/` | GitHub Pages (custom domain), `main` branch | A release PR from `dev` is merged into `main` |
-| Staging | `https://cease-io-app.pages.dev/` | Cloudflare Pages, `dev` branch | Anything is merged into `dev` |
+| Staging | `https://cease-io-app.pages.dev/` and `https://test.dopaminediet.io/` | Cloudflare Pages, `dev` branch | Anything is merged into `dev` |
 
 Cloudflare also creates a preview URL for every pushed branch (`<branch-alias>.cease-io-app.pages.dev`), so work can be checked on real devices before it ever reaches `dev`.
 
 Because every page is plain HTML/CSS/JS with no build step, the deployed files are identical to the source. Auth redirects are built from a dynamic `BASE_URL`, and every environment URL is registered in the Supabase **URL Configuration** allow list, so email confirmation, OAuth, and password reset work in all environments. See `CONTRIBUTING.md` for the full branch and release workflow.
+
+Use `test.dopaminediet.io` to test Face ID, since passkeys only work on the domain they belong to. Staging and production share one database.
 
 The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.dev`); it predates the rename to DopamineDiet.io. The repository was renamed to `dopamine-diet-io-app`, and GitHub redirects the old repository URL and git remotes.
 
@@ -583,62 +491,41 @@ The staging project keeps the original `cease-io-app` name (`cease-io-app.pages.
 - [x] Staging environment on Cloudflare Pages with per-branch preview URLs
 - [x] Environment-aware auth redirects (dynamic `BASE_URL` for production, staging, and localhost)
 
-### V1 (next)
-- [ ] Gamification layer: weekly score (0 to 100), Gold/Silver/Bronze week
-- [ ] Badges: accumulated hours milestones (50h, 100h, 250h per activity)
-- [ ] Streaks: consecutive weeks hitting the total weekly target
-- [ ] Category-level goals (set targets per category, not only per activity)
-- [ ] Weekly lock: prevent editing entries older than X days
+### Since Beta (done)
+- [x] Weekly score with Gold, Silver and Bronze weeks
+- [x] Profile pictures, name filter and session timeout
+- [x] Swipe between tabs and faster page loads
+- [x] Invite a friend
+- [x] Sleep tracking
+- [x] Excel and CSV import
+- [x] Planned future days
+- [x] Face ID sign in
+- [x] Offline viewing and logging
+
+### Next
+- [ ] Opt-in public profiles showing weekly progress and activities (never sleep or notes)
+- [ ] Badges for accumulated hours
+- [ ] Streaks: consecutive weeks hitting the weekly target
+- [ ] Category-level goals
 
 ---
 
 ## Future & Potential Features
 
-### AI Insights
-Natural language summaries of your time data. Examples:
-- *"You spend 40% less time on Quran in winter months"*
-- *"Your Work hours spike on Tuesdays, consider redistributing"*
-- *"You've never hit your CPA goal in a week with Muay Thai 3+ days"*
-
-### Category-Level Goals
-Per Taariq's feedback: set goals at the category level (e.g. Spiritual: 12 hrs/week) rather than only per activity. This nudges users to balance time across life areas rather than overspending on any one bucket.
-
-### Time Timers
-Instead of manual decimal entry, allow users to start/stop a timer per activity. Time gets rounded to the nearest 0.1 and logged automatically. Reduces the friction of mental math while keeping the timesheet model.
-
-### Multiple Habit Profiles
-Support multiple sets of activities (e.g. "Ramadan mode" vs "Regular mode") that can be switched without deleting historical data.
-
-### Social / Group Comparisons
-Opt-in accountability groups where users can see anonymized weekly scores or category breakdowns. Not social media, more like a private leaderboard with friends.
-
-### Apple Health / Google Fit Integration
-Auto-pull workout duration from health platforms and pre-fill Physical category activities (Gym, Muay Thai, etc.) so users don't have to manually log what their phone already knows.
-
-### Offline-First Mode
-Local-first storage with background sync to Supabase. Allows logging without an internet connection, important for end-of-day logging in low-connectivity situations.
-
-### Push Notifications
-Two and only two:
-1. End-of-day gentle reminder (configurable time, off by default)
-2. Weekly summary ready notification
-
-No streaks pressure, no motivational quotes, no social nudges.
-
-### PDF / Excel Export
-Full weekly or yearly export in formatted Excel (matching the original spreadsheet structure) or a PDF report. Respects the data ownership principle from the roadmap doc.
-
-### Native Mobile App
-React Native or Flutter wrapper around the same Supabase backend. The web app is mobile-first by design, making this a relatively straightforward port. The iOS App Store would be the primary distribution target for V1 mobile.
-
-### Year-over-Year Comparison
-Side-by-side view of the same week across multiple years: how does week 12 of 2026 compare to week 12 of 2025 across all activities?
+- **AI insights:** plain language summaries of your time data.
+- **Timers:** start and stop per activity instead of typing decimals.
+- **Activity profiles:** switch between sets such as "Ramadan" and "Regular" without losing history.
+- **Health app sync:** fill in workouts from Apple Health or Google Fit.
+- **Reminders:** a gentle end of day reminder and a weekly summary, both off by default.
+- **Richer export:** formatted Excel or PDF reports.
+- **Native app:** a mobile wrapper around the same backend.
+- **Year over year by week:** compare the same week across years.
 
 ---
 
 ## Contributing
 
-This is a private alpha project. The branch structure, PR workflow, and release process are documented in [CONTRIBUTING.md](CONTRIBUTING.md). For feedback or bugs, contact the development team directly.
+This is an alpha project. The branch structure, PR workflow, and release process are documented in [CONTRIBUTING.md](CONTRIBUTING.md). For feedback or bugs, contact the development team directly.
 
 ---
 
