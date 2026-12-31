@@ -11,12 +11,15 @@
 
 <!-- Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="offline.js"></script>
 <script>
   const { createClient } = supabase;
   const _supabase = createClient(
     'https://zfdxwqwzhzgcdorppcsi.supabase.co',
-    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-'
+    'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-',
+    { global: { fetch: window.ddOffline?.fetch } }
   );
+  window.ddOffline?.attach(_supabase);
 </script>
 
 <style>
@@ -1131,13 +1134,14 @@
   }
 
   async function expire() {
-    if (ending) return;
+    if (ending || !navigator.onLine) return;
     ending = true;
     const id = await currentSessionId();
     // A different sign in (such as a password reset) is now stored: leave it alone
     if (id && id !== sessionId) { sessionId = id; record(); hideBanner(); ending = false; return; }
     if (id && unsaved()) { ending = false; askAboutUnsaved(); return; }
     if (id && otherTabUnsaved()) { ending = false; return; }
+    await window.ddOffline?.flush();
     if (typeof signingOut !== 'undefined') signingOut = true;
     try { Object.keys(sessionStorage).filter(k => k.startsWith('cease_cache_')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
     if (id) {
@@ -1154,6 +1158,7 @@
 
   function check() {
     if (!ready || ending) return;
+    if (!navigator.onLine) { record(); hideBanner(); return; }   // nobody can sign back in offline
     shareUnsaved();
     const left = remaining();
     if (left <= 0) expire();
@@ -1164,6 +1169,7 @@
   function onActivity(e) {
     if (!ready || ending) return;
     if (banner && e && banner.contains(e.target)) return;   // the banner's own buttons decide
+    if (!navigator.onLine) { record(); return; }
     if (remaining() <= 0) { expire(); return; }             // too late to count
     if (Date.now() - lastWrite > 5000 || banner) { record(); hideBanner(); }
   }

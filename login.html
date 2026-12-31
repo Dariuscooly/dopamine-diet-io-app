@@ -11,13 +11,15 @@
 
 <!-- Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="offline.js"></script>
 <script>
   const { createClient } = supabase;
   const _supabase = createClient(
     'https://zfdxwqwzhzgcdorppcsi.supabase.co',
     'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-',
-    { auth: { experimental: { passkey: true } } }
+    { global: { fetch: window.ddOffline?.fetch }, auth: { experimental: { passkey: true } } }
   );
+  window.ddOffline?.attach(_supabase);
 </script>
 
 <style>

@@ -879,6 +879,7 @@
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="offline.js"></script>
 <script>
   // Landing page session check: if someone is already signed in, send them into the app.
   // Also consumes OAuth tokens that land here whenever a redirect falls back to the Site URL,
@@ -891,8 +892,10 @@
     const { createClient } = supabase;
     const _supabase = createClient(
       'https://zfdxwqwzhzgcdorppcsi.supabase.co',
-      'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-'
+      'sb_publishable_0j7aKBPbfkoXOMf06tzZug_LmcHtla-',
+      { global: { fetch: window.ddOffline?.fetch } }
     );
+    window.ddOffline?.attach(_supabase);
     const goApp = () => window.location.replace('today.html');
     _supabase.auth.getSession().then(({ data: { session } }) => { if (session) goApp(); });
     _supabase.auth.onAuthStateChange((event, session) => {
