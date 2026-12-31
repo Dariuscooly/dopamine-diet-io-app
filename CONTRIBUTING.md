@@ -7,16 +7,17 @@ Welcome. This document explains how we work in this repository so everyone can b
 ## TL;DR
 
 1. Never commit directly to `main` or `dev`.
-2. Branch off `dev` for every change: `feature/short-description`.
+2. Branch off `dev` for every change: `feature/short-description` or `fix/short-description`.
 3. Push your branch and open a pull request **into `dev`**.
 4. Releases happen separately: a pull request **from `dev` into `main`** is the only thing that updates the live site.
-5. `dev` is always visible on staging: `https://cease-io-app.pages.dev/`. Check your work there before releasing.
+5. `dev` is always visible on staging: `https://cease-io-app.pages.dev/` or `https://test.dopaminediet.io/`. Check your work there before releasing.
+6. Staging and production share one database. Test with a throwaway account.
 
 ---
 
 ## Repository overview
 
-DopamineDiet.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN.
+DopamineDiet.io is a static web app: vanilla HTML, CSS, and JavaScript with a Supabase backend (PostgreSQL + Auth). There is no build step, no bundler, and no framework. Every page is a standalone `.html` file that loads the Supabase JS SDK from a CDN. The only shared scripts are `offline.js` and `sw.js`.
 
 - Repo: `github.com/Dariuscooly/dopamine-diet-io-app` (renamed from `cease-io-app`; the old URL and git remotes redirect)
 - Live site (production): `https://dopaminediet.io/` (served by GitHub Pages from the `main` branch via custom domain; the old github.io address redirects here)
@@ -35,14 +36,9 @@ Because there is no build step, the deployed files are identical to the source. 
 | `dev` | Integration branch and the repo's default branch. All feature branches start here and merge back here. Cloudflare Pages serves this branch at the staging URL. | Protected. No direct pushes. Changes arrive only by pull request. |
 | `feature/*` | Where all actual work happens. One branch per change, branched off `dev`. Every pushed branch gets its own Cloudflare preview URL. | Push freely, then open a PR into `dev`. |
 
-### Branch protection (what is enforced)
+### Branch protection
 
-`main` has a ruleset that:
-- requires a pull request before merging (with at least one approval),
-- blocks force pushes,
-- blocks branch deletion.
-
-`dev` follows the same pull-request flow. If you try to push straight to `main` or `dev`, the push is rejected and you will be told to open a pull request. That is expected, not an error.
+`main` has a ruleset that requires a pull request, and blocks force pushes and branch deletion. `dev` follows the same pull request flow by team convention: do not push to it directly.
 
 ---
 
@@ -100,10 +96,10 @@ git branch -d feature/short-description
 
 Use a short, descriptive, lowercase name with a prefix:
 
-- `feature/weekly-streaks`
-- `feature/settings-export`
+- `feature/weekly-streaks` or `feat/weekly-streaks`
 - `fix/today-nav-overflow`
-- `chore/update-readme`
+- `docs/update-readme`
+- `chore/tidy-email-templates`
 
 One branch per logical change. Smaller branches are easier to review and safer to merge.
 
@@ -111,7 +107,8 @@ One branch per logical change. Smaller branches are easier to review and safer t
 
 ## Commit messages
 
-- Write in the imperative mood: "Add streak counter", not "Added" or "Adds".
+- Start with a type: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `perf:` or `test:`.
+- Write in the imperative mood: "add streak counter", not "added" or "adds".
 - Keep the first line short (roughly 50 to 72 characters). Add more detail in the body if needed.
 - Say what changed and, where it helps, why.
 - Do not use em dashes anywhere in commit messages or docs. Use commas, colons, or parentheses instead. This is a house style choice for the whole project.
@@ -119,7 +116,7 @@ One branch per logical change. Smaller branches are easier to review and safer t
 Example:
 
 ```
-Add weekly streak counter to summary page
+feat: add weekly streak counter to summary page
 
 Counts consecutive weeks that hit the total weekly goal.
 Reads from daily_entries, no schema change.
@@ -129,9 +126,11 @@ Reads from daily_entries, no schema change.
 
 ## Pull requests
 
+- Start the title with a type, the same as commit messages.
 - Target `dev` for normal work. Only release PRs target `main`.
 - Keep each PR focused on one thing. If a change grows into several unrelated things, split it.
-- Describe what the PR does and how you tested it.
+- Write a full description: the problem, what changed and why, behavior differences, test results, what is untested, risks, how to verify on staging, and the base branch.
+- The repository is public. Never put secrets, personal data or private notes in a PR.
 - Do not merge your own release PR into `main` without confirming the change is stable on `dev` first.
 
 ---
@@ -183,13 +182,38 @@ The `CNAME` file at the repo root binds GitHub Pages to `https://dopaminediet.io
 
 ## Email templates
 
-`email_confirm.html` and `email_reset.html` are the source of truth for the auth emails, but merging them deploys nothing. Supabase sends whatever is pasted into its dashboard. After any change to these files lands:
+These files are the source of truth for the auth emails, but merging them does not change what Supabase sends:
 
-1. Open the Supabase dashboard, then Authentication, then the email templates section.
-2. Paste the full contents of `email_confirm.html` into the Confirm signup template and save.
-3. Paste the full contents of `email_reset.html` into the Reset password template and save.
+| File | Supabase template |
+|---|---|
+| `email_confirm.html` | Confirm signup |
+| `email_reset.html` | Reset password |
+| `email_invite.html` | Invite user |
+| `email_password_changed.html` | Password changed notification |
 
-Until that paste happens, users keep receiving the previous version.
+After a change lands, open the Supabase dashboard, then Authentication, then the email templates, paste the whole file into the matching template and save.
+
+The emails load `email-nebula.jpg` and `email-nebula-light.jpg` from the live site, so do not rename or move those pictures.
+
+---
+
+## Database and functions
+
+- Keep every schema change as a SQL file in `supabase/`. It affects the live site as soon as it runs, so agree on it first.
+- `supabase/functions/invite-user` is deployed to Supabase separately. Merging does not deploy it.
+- Never add a secret or `service_role` key to the repository. The `sb_publishable_` key is meant to be public.
+
+---
+
+## Testing
+
+There is no automated test suite in the repository. Before opening a PR:
+
+- Check the changed pages on a phone width and a desktop width, in both themes.
+- `weekly.html?demo=1` and `summary.html?demo=1` work without signing in.
+- If you touch saving or loading, also try it with the network switched off and back on.
+- A change to navigation, theme, tab bar or a helper must be repeated in every page that has it.
+- Offline pages are cached by `sw.js`. If a change to it does not show up locally, unregister the service worker in the browser tools.
 
 ---
 
@@ -232,7 +256,7 @@ const BASE_URL = new URL('.', window.location.href).href.replace(/\/+$/, '');
 
 This makes the same code work on GitHub Pages (which serves the site under the `/cease-io-app/` subpath), on Cloudflare staging and previews (served at the root), and on localhost. Never hardcode an origin or path into a redirect. Build it from `BASE_URL`.
 
-For a redirect target to work, it must match the allow list in Supabase Authentication > URL Configuration. The list currently covers production (`https://dopaminediet.io/**` and `https://www.dopaminediet.io/**`), the legacy GitHub Pages address (`https://dariuscooly.github.io/cease-io-app/**`), staging and branch previews (`https://cease-io-app.pages.dev/**` and `https://*.cease-io-app.pages.dev/**`), and local dev (`http://localhost:8080/**` and `http://127.0.0.1:8080/**`). If you serve on a different port, add it there first. All tables use row level security, so keep policies scoped to `auth.uid() = user_id`.
+For a redirect target to work, it must match the allow list in Supabase Authentication > URL Configuration. The list currently covers production (`https://dopaminediet.io/**` and `https://www.dopaminediet.io/**`), the legacy GitHub Pages address (`https://dariuscooly.github.io/cease-io-app/**`), staging and branch previews (`https://cease-io-app.pages.dev/**` and `https://*.cease-io-app.pages.dev/**`), the test subdomain (`https://test.dopaminediet.io/**`), and local dev (`http://localhost:8080/**` and `http://127.0.0.1:8080/**`). If you serve on a different port, add it there first. All tables use row level security, so keep policies scoped to `auth.uid() = user_id`.
 
 ---
 
